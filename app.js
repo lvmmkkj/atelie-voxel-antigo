@@ -562,12 +562,13 @@ upload(tex.shadow, (() => {
   return c;
 })());
 tex.floor = gl.createTexture();
-upload(tex.floor, (() => { // palco: brilho, aneis e sombra sob o boneco
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const x = c.getContext('2d'), disc = (r, stops) => { const g = x.createRadialGradient(256, 256, 0, 256, 256, r); stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.beginPath(); x.arc(256, 256, r, 0, 7); x.fill(); };
-  disc(256, [[0, '#8b7bff66'], [0.65, '#4c55b044'], [1, '#4cd3f000']]);
-  for (const [r, col, w] of [[190, '#8b7bffcc', 4], [178, '#4cd3f066', 2], [120, '#ffffff22', 2]]) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.arc(256, 256, r, 0, 7); x.stroke(); }
-  disc(90, [[0, '#000000bb'], [1, '#00000000']]);
+upload(tex.floor, (() => { // grade de editor: 44x44 pixels do jogo, um quadrado a cada 2, bloco central em destaque
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const x = c.getContext('2d'), px = v => 512 + v * 1024 / 44;
+  const line = (x1, z1, x2, z2, color, width) => { x.strokeStyle = color; x.lineWidth = width; x.beginPath(); x.moveTo(px(x1), px(z1)); x.lineTo(px(x2), px(z2)); x.stroke(); };
+  for (let v = -20; v <= 20; v += 2) { line(v, -20, v, 20, '#8b92a355', 2); line(-20, v, 20, v, '#8b92a355', 2); }
+  x.strokeStyle = '#aab1c2cc'; x.lineWidth = 3; x.strokeRect(px(-8), px(-8), px(8) - px(-8), px(8) - px(-8));
+  line(-20, 0, 20, 0, '#e0616ecc', 3); line(0, -20, 0, 20, '#4c8dffcc', 3);
   return c;
 })());
 
