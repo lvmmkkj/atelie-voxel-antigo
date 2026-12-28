@@ -301,6 +301,104 @@
       ...[0, 45].map((a, i) => B(`pompom ${i + 1}`, 'head', [4.2, 34.8, -1.2], [2.4, 2.4, 2.4], '#ffffff', { rot: [a, a, 0], anim: float(1, 6) }))],
   });
 
+  // ---------- desenhos em pixel art que viram peças ----------
+  // plane 'xy': visto de frente/costas (at = [x central, y do topo, z]); 'zy': de lado (at = [x, y do topo, z central])
+  function sprite(name, part, rows, colors, at, unit, thick, extra = {}, plane = 'xy') {
+    const grid = rows.map(r => [...r]), W = grid[0].length, list = [];
+    for (let y = 0; y < grid.length; y++) for (let x = 0; x < W; x++) {
+      const k = grid[y][x];
+      if (!colors[k]) continue;
+      let w = 1, h = 1;
+      while (grid[y][x + w] === k) w++;
+      while (grid[y + h] && grid[y + h].slice(x, x + w).join('') === k.repeat(w)) h++;
+      for (let j = y; j < y + h; j++) grid[j].fill('.', x, x + w);
+      const u = +((x - W / 2) * unit).toFixed(2), v = +(at[1] - (y + h) * unit).toFixed(2);
+      list.push(B(`${name} ${list.length + 1}`, part, plane === 'xy' ? [+(at[0] + u).toFixed(2), v, at[2]] : [at[0], v, +(at[2] + u).toFixed(2)],
+        plane === 'xy' ? [+(w * unit).toFixed(2), +(h * unit).toFixed(2), thick] : [thick, +(h * unit).toFixed(2), +(w * unit).toFixed(2)], colors[k], extra));
+    }
+    return list;
+  }
+  // corrente de segmentos seguindo pontos [x, y], afinando até a ponta
+  const chain = (name, part, pts, t0, t1, z, colors, extra = {}) => pts.slice(1).map((p, i) => {
+    const q = pts[i], len = Math.hypot(p[0] - q[0], p[1] - q[1]), angle = Math.atan2(p[1] - q[1], p[0] - q[0]) * 180 / Math.PI;
+    const t = +(t0 + (t1 - t0) * i / Math.max(1, pts.length - 2)).toFixed(2);
+    return B(`${name} ${i + 1}`, part, [q[0], q[1] - t / 2, z - t / 2], [+(len + t * 0.25).toFixed(2), t, t], colors[i % colors.length],
+      { rot: [0, 0, +angle.toFixed(1)], pivot: [q[0], q[1], z], ...extra });
+  });
+
+  const KNIGHT = ['mmmmmmmmm', 'mbbbybbbm', 'mbbbybbbm', 'myyyyyyym', 'mbbbybbbm', 'mbbbybbbm', '.mbbybbm.', '.mbbybbm.', '..mbybm..', '...mbm...', '....m....'];
+  const KC = { m: '#c9ccd8', b: '#2b59c3', y: '#f5c84c' };
+  const ROUND = ['...mmmmm...', '.mmwwwwwmm.', '.mwwdwwwwm.', 'mwwwdwwdwwm', 'mwwwwmmwwwm', 'mwdwmccmwwm', 'mwdwwmmwdwm', 'mwwwwwwwdwm', '.mwwdwwwwm.', '.mmwwwwwmm.', '...mmmmm...'];
+  const RC = { m: '#9aa0b4', w: '#8a5a32', d: '#6b4126', c: '#e8ecf6' };
+  const HEART = ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krwrrrrrk', 'krrrrrrrk', '.krrrrrk.', '..krrrk..', '...krk...', '....k....'];
+  const GHOST = ['..wwww..', '.wwwwww.', 'wwwwwwww', 'wkwwwkww', 'wkwwwkww', 'wpwwwwpw', 'wwwwwwww', 'wwwwwwww', 'w.ww.ww.'];
+  const around2 = (n, make) => Array.from({ length: n }, (_, i) => make(i, i / n * Math.PI * 2)).flat();
+
+  Object.assign(TEMPLATES, {
+    'Escudo de cavaleiro': () => sprite('escudo', 'leftArm', KNIGHT, KC, [-9.2, 22.5, 0], 0.95, 0.8, {}, 'zy'),
+    'Escudo redondo': () => sprite('escudo', 'leftArm', ROUND, RC, [-9.2, 22.5, 0], 0.95, 0.8, {}, 'zy'),
+    'Escudo nas costas': () => sprite('escudo', 'body', KNIGHT, { m: '#f5c84c', b: '#c8474f', y: '#f4f6ff' }, [0, 24, 2.3], 1.15, 0.8),
+    'Escudos orbitais': () => [-13, 13].flatMap(x => sprite(x < 0 ? 'escudo oeste' : 'escudo leste', 'root', KNIGHT, { m: '#e8fbff', b: '#2aa9d8', y: '#9ff0ff' }, [x, 21, 0], 0.7, 0.6, { pivot: [0, 17, 0], anim: spin(0.2) }, 'zy'))
+      .concat([-13, 13].flatMap(z => sprite(z < 0 ? 'escudo norte' : 'escudo sul', 'root', KNIGHT, { m: '#f3eaff', b: '#8b5cf6', y: '#d7b8ff' }, [0, 21, z], 0.7, 0.6, { pivot: [0, 17, 0], anim: spin(0.2) }))),
+    'Espada nas costas': () => sprite('espada', 'body', ['..kkk..', '..kyk..', '..kbk..', '..kyk..', '..kbk..', 'yyyryyy', 'y.klk.y', '..wls..', '..wls..', '..wls..', '..wls..', '..wls..', '..wls..', '..wls..', '..wls..', '...w...'],
+      { k: '#3a2414', y: '#f5c84c', b: '#7a4b2a', r: '#e8384f', w: '#f4f6ff', l: '#c9ccd8', s: '#8d92a3', }, [0, 31, 2.4], 1.15, 0.7, tilt(40, [0, 19, 3])),
+    'Tridente nas costas': () => sprite('tridente', 'body', ['...w...', 'w.cwc.w', 'c..c..c', 'c..c..c', 'cc.c.cc', '.ccccc.', '..yyy..', '...d...', '...d...', '...y...', '...d...', '...d...', '...d...', '...d...', '...d...', '...y...', '...d...', '..ccc..'],
+      { w: '#d8fbff', c: '#4cd3f0', y: '#f5c84c', d: '#2f7f8f' }, [0, 33, 2.8], 1.25, 0.8, tilt(-30, [0, 18, 3])),
+    'Coração pulsante': () => sprite('coracao', 'head', HEART, { k: '#7d1226', r: '#e8384f', w: '#ffb3c0' }, [0, 43, -0.5], 0.95, 1, { pivot: [0, 38, 0], anim: { type: 'pulse', speed: 1.2, amp: 15 }, fx: { type: 'glow', speed: 2 } }),
+    'Óculos': () => [...pair([...sprite('lente', 'head', ['yyyyy', 'ywkky', 'ykwky', 'yyyyy'], { y: '#f5c84c', k: '#141820', w: '#6fb7ff' }, [2.2, 29, -4.75], 0.65, 0.35),
+      B('haste', 'head', [4.1, 27.9, -4.6], [0.35, 0.5, 5], '#c99b2e')]), B('ponte', 'head', [-0.6, 28, -4.7], [1.2, 0.4, 0.3], '#f5c84c')],
+    'Máscara': () => [...sprite('mascara', 'head', ['.kkkkkkkkkk.', 'kkrkkkkkkrkk', 'kkkrrkkrrkkk', 'kkkkkrrkkkkk', '.kkkkkkkkkk.', '...kkkkkk...'], { k: '#1b1d26', r: '#e8384f' }, [0, 28, -4.75], 0.72, 0.45),
+      ...pair([B('tira', 'head', [4.1, 26.4, -4.5], [0.3, 0.7, 8.8], '#15161c')])],
+    'Orelhas de gato': () => pair([...sprite('orelha', 'head', ['....k', '...kk', '..kpk', '.kppk', '.kppk', 'kpppk', 'kkkkk'], { k: '#2b2b33', p: '#ff9db5' }, [2.7, 36, -1], 0.62, 1.2)]),
+    'Chifres': () => pair(chain('chifre', 'head', [[2.4, 31.5], [4.2, 32.8], [5.6, 34.6], [6, 36.6], [5.4, 38.3], [4.4, 39.3]], 2.4, 0.6, -1, ['#3b2a2a', '#4d3634', '#6b4a3a', '#9a7a5e', '#d9c8a8'])),
+    'Capacete viking': () => [...curve('aro', 29.6, 5.2, 1.4, '#7a4b2a', 0.6, 14), ...dome('casco', 31, 5, 3.4, ['#7d8298', '#888da3'], 4, 14),
+      B('nasal', 'head', [-0.6, 27.6, -5.6], [1.2, 3.4, 0.5], '#c9ccd8'), B('crista', 'head', [-0.5, 34.3, -3], [1, 0.8, 6], '#c9ccd8'),
+      ...pair(chain('chifre', 'head', [[4.6, 31], [6.8, 31.6], [8.3, 33.2], [8.8, 35.2], [8.4, 37]], 2.3, 0.6, 0, ['#c2ac86', '#d9c8a8', '#e8dcc0', '#f8f2e0']))],
+    'Fones de ouvido': () => [...chain('arco', 'head', [[-5.2, 29.5], [-4.8, 32], [-3, 33.3], [0, 33.8], [3, 33.3], [4.8, 32], [5.2, 29.5]], 0.9, 0.9, 0, ['#20222c']),
+      ...pair([...sprite('almofada', 'head', ['.kkk.', 'kkkkk', 'kkkkk', 'kkkkk', 'kkkkk', '.kkk.'], { k: '#20222c' }, [4.2, 30.5, 0], 0.9, 0.9, {}, 'zy'),
+        ...sprite('concha', 'head', ['.vv.', 'vwvv', 'vvvv', '.vv.'], { v: '#8b7bff', w: '#d7d0ff' }, [5.1, 29.6, 0], 0.9, 0.8, { fx: { type: 'glow', speed: 1 } }, 'zy')])],
+    'Bandana': () => bandana('#3d6fe0', '#2b59c3'),
+    'Tiara de princesa': () => [...curve('aro', 31.6, 4.7, 0.7, '#f5c84c', 0.4, 16),
+      ...sprite('frente', 'head', ['.....y.....', '.....c.....', '..y.ycy.y..', '..p.yyy.p..', 'y.yyywyyy.y', 'yyyyyyyyyyy'], { y: '#ffd95e', c: '#4cd3f0', p: '#ff73c6', w: '#ffffff' }, [0, 35.6, -5], 0.62, 0.45, { fx: { type: 'shine', speed: 2 } })],
+    'Coroa': () => [...curve('base', 31.5, 4.8, 0.6, '#c99b2e', 0.8, 16), ...curve('aro', 32.1, 4.7, 1.6, '#f5c84c', 0.5, 16), ...around2(8, (i, a) => {
+      const x = Math.cos(a) * 4.7, z = Math.sin(a) * 4.7, turn = { rot: [0, Math.round(-a * 180 / Math.PI + 90), 0] };
+      return [B(`ponta ${i + 1}`, 'head', [x - 0.8, 33.7, z - 0.25], [1.6, 1.2, 0.5], '#f5c84c', turn), B(`bico ${i + 1}`, 'head', [x - 0.4, 34.9, z - 0.25], [0.8, 1.1, 0.5], '#ffe07a', turn),
+        B(`joia ${i + 1}`, 'head', [Math.cos(a) * 5 - 0.45, 32.4, Math.sin(a) * 5 - 0.2], [0.9, 0.9, 0.4], i % 2 ? '#4cd3f0' : '#e8384f', { ...turn, fx: { type: 'shine', speed: 1 } })]; })],
+    'Mochila': () => [B('bolsa', 'body', [-3.6, 13, 2], [7.2, 8.4, 3.4], '#8a5a32'), B('topo', 'body', [-3.2, 21.4, 2.2], [6.4, 0.8, 3], '#8a5a32'), B('tampa', 'body', [-3.8, 18.2, 2.1], [7.6, 3.6, 3.7], '#6b4126'),
+      B('bolso', 'body', [-2.6, 13.6, 5.4], [5.2, 3.6, 1.2], '#a06c3e'), B('aba do bolso', 'body', [-2.8, 16.2, 5.5], [5.6, 1.2, 1.3], '#6b4126'),
+      ...pair([B('fivela', 'body', [1.2, 17.8, 5.8], [1, 1.6, 0.4], '#f5c84c'), B('lateral', 'body', [3.6, 13.6, 2.6], [1.2, 4, 2.2], '#a06c3e'), B('alca', 'body', [2, 14, -2.4], [1.2, 10, 0.4], '#4d2f1a'), B('ombro', 'body', [2, 24, -2.4], [1.2, 0.4, 4.6], '#4d2f1a')]),
+      B('saco', 'body', [-4.4, 22.2, 2.3], [8.8, 2.4, 2.6], '#4f7a52'), ...pair([B('amarra', 'body', [2, 22, 2.15], [0.8, 2.8, 2.9], '#2f4a33')])],
+    'Aljava com flechas': () => { const t = tilt(-25, [0, 18, 3]); return [B('aljava', 'body', [-2, 13, 2.3], [4, 10, 2.5], '#8a5a32', t), ...[13, 18, 22.4].map((y, i) => B(`cinta ${i + 1}`, 'body', [-2.2, y, 2.15], [4.4, 0.8, 2.8], '#f5c84c', t)),
+      ...[-1.3, 0, 1.3].flatMap((x, i) => { const h = i === 1 ? 1.2 : 0; return [B(`flecha ${i + 1}`, 'body', [x - 0.2, 23, 3.3], [0.4, 4 + h, 0.4], '#d9c8a8', t), ...[0, 1, 2].map(k => B(`pena ${i + 1}-${k + 1}`, 'body', [x - 0.7 + k * 0.15, 25.6 + h + k * 0.6, 3.25], [1.4 - k * 0.3, 0.6, 0.5], k % 2 ? '#f4f6ff' : '#e8384f', t))]; })]; },
+    'Katana na cintura': () => { const t = { rot: [20, 0, 0], pivot: [-5, 12, -1] }, P = (n, x, y, z, w, h, d, c) => B(n, 'body', [x, y, z], [w, h, d], c, t);
+      return [P('bainha', -5.6, 11, -4, 1, 1.4, 14, '#1b1d26'), P('ponteira', -5.7, 10.9, 9.4, 1.2, 1.6, 1, '#f5c84c'), ...[-2.5, 0].map((z, i) => P(`cordao ${i + 1}`, -5.75, 10.85, z, 1.3, 1.7, 0.6, '#e8384f')),
+        P('guarda', -6.1, 10.5, -4.8, 2, 2.4, 0.7, '#f5c84c'), P('cabo', -5.5, 11.1, -9, 0.8, 1.2, 4.2, '#2b2b33'), ...[0, 1, 2, 3].map(i => P(`trança ${i + 1}`, -5.55, 11.05, -8.6 + i, 0.9, 1.3, 0.4, '#e8384f')), P('pomo', -5.65, 10.95, -9.7, 1.1, 1.5, 0.7, '#f5c84c')]; },
+    'Ombreiras': () => pair([['placa alta', 3.6, 23.6, 4.4, 1.6, 5.6, '#8d92a3'], ['placa meio', 5.2, 22.4, 3.8, 1.4, 5.4, '#7d8298'], ['placa baixa', 6.6, 21.2, 2.8, 1.4, 5.2, '#6b6f82'], ['friso alto', 3.5, 23.4, 4.7, 0.4, 5.9, '#f5c84c'], ['friso meio', 5.1, 22.2, 4.1, 0.4, 5.7, '#f5c84c'], ['friso baixo', 6.5, 21, 3.1, 0.4, 5.5, '#f5c84c'], ['base do espinho', 5, 25.2, 2, 0.8, 2, '#f5c84c'], ['espinho', 5.4, 26, 1.2, 1.4, 1.2, '#c9ccd8'], ['ponta', 5.7, 27.4, 0.6, 1.2, 0.6, '#e8ecf6']]
+      .map(([n, x, y, w, h, d, c]) => B(n, 'rightArm', [x, y, -d / 2], [w, h, d], c))),
+    'Cauda': () => Array.from({ length: 12 }, (_, i) => { const s = 1.6 + Math.sin((i + 1) / 13 * Math.PI) * 2.2;
+      return B(`cauda ${i + 1}`, 'body', [-s / 2, 12.5 - Math.sin(i / 11 * Math.PI) * 2.6 + (i / 11) ** 2 * 6 - s / 2, 2 + i * 0.95], [s, s, 1.5], i > 8 ? '#f4f6ff' : i % 2 ? '#e8862f' : '#d97a2b',
+        { pivot: [0, 13, 2], anim: { type: 'wag', speed: 0.9, amp: 18, phase: i * 8 } }); }),
+    'Botas aladas': () => pair([B('cano', 'rightLeg', [-0.3, 1.2, -2.4], [4.6, 4, 4.8], '#8a5a32'), B('bico', 'rightLeg', [-0.3, 0, -3.4], [4.6, 1.6, 5.8], '#6b4126'), B('punho', 'rightLeg', [-0.5, 4.6, -2.6], [5, 1, 5.2], '#f5c84c'),
+      ...[0, 1, 2, 3].map(i => B(`asinha ${i + 1}`, 'rightLeg', [4.4 + i * 0.05, 1.4 + i * 1.1, -0.5 + i * 0.5], [0.3, 1, 3 + i * 1.1], i % 2 ? '#cfd8f5' : '#f8f9ff', { rot: [-12 - i * 5, 0, 0], pivot: [4.5, 1.9 + i * 1.1, -0.5] }))]),
+    'Aura orbital': () => around2(8, (i, a) => { const x = Math.cos(a) * 13, z = Math.sin(a) * 13, extra = { pivot: [0, 16, 0], anim: spin(0.25), fx: { type: 'glow', speed: 2 } };
+      return [[1.8, 0.8, 0.8], [0.8, 1.8, 0.8], [0.8, 0.8, 1.8]].map((s, k) => B(`orbe ${i + 1}-${k + 1}`, 'root', [x - s[0] / 2, 16 - s[1] / 2, z - s[2] / 2], s, k === 1 ? '#d8fbff' : '#4cd3f0', extra)); }),
+    'Aura de chamas': () => around2(10, (i, a) => [[2.2, 2, '#c8474f'], [1.5, 2.2, '#ff8a3d'], [0.8, 2, '#ffd166']].map(([w, h, c], k) =>
+      B(`chama ${i + 1}-${k + 1}`, 'root', [Math.cos(a) * 9 - w / 2 + (k === 2 ? 0.3 : 0), 0.3 + k * 1.8 + (i % 3) * k * 0.5, Math.sin(a) * 9 - w / 2], [w, h, w], c, { anim: float(1 + (i % 3) * 0.4, 6 + k * 5), fx: { type: 'glow', speed: 2 } }))),
+    'Aura de estrelas': () => Array.from({ length: 10 }, (_, i) => { const a = i * 2.4, r = 10 + (i % 3) * 2, y = 4 + i * 3, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      return [[2.4, 0.6, 0.6], [0.6, 2.4, 0.6], [0.6, 0.6, 2.4]].map((s, k) => B(`estrela ${i + 1}-${k + 1}`, 'root', [x - s[0] / 2, y - s[1] / 2, z - s[2] / 2], s, i % 2 ? '#ffffff' : '#ffd95e', { pivot: [0, y, 0], anim: spin(0.15 + (i % 3) * 0.1), fx: { type: 'stars', speed: 1 } })); }).flat(),
+    'Cristais orbitais': () => around2(6, (i, a) => [[0.6, 1.2, 0], [1.6, 3, 1.2], [0.6, 1.2, 4.2]].map(([w, h, y], k) =>
+      B(`cristal ${i + 1}-${k + 1}`, 'root', [Math.cos(a) * 11 - w / 2, 16 + (i % 2) * 3 + y, Math.sin(a) * 11 - w / 2], [w, h, w], i % 2 ? '#c084fc' : '#8b7bff', { rot: [0, 45, 0], anim: { type: 'orbit', speed: 0.3, amp: 0 }, fx: { type: 'shine', speed: 1 + (i % 2) } }))),
+    'Pet fantasma': () => [...sprite('fantasma', 'root', GHOST, { w: '#f4f6ff', k: '#15161c', p: '#ff9db5' }, [11, 32, -1.5], 0.75, 3, { anim: float(0.5, 12) })],
+    'Lampião flutuante': () => { const extra = { anim: float(0.5, 10) }, P = (n, x, y, z, w, h, d, c, o) => B(n, 'root', [x, y, z], [w, h, d], c, { ...extra, ...o });
+      return [P('base', -12.6, 22.6, -2.6, 5.2, 0.8, 5.2, '#2b2620'), P('pe', -11.8, 21.8, -1.8, 3.6, 0.8, 3.6, '#4a3b2a'), P('luz', -11.6, 23.4, -1.6, 3.2, 3.8, 3.2, '#ffd166', { fx: { type: 'glow', speed: 2 } }),
+        ...[[-12.3, -2.3], [-8.4, -2.3], [-12.3, 1.6], [-8.4, 1.6]].map(([x, z], i) => P(`grade ${i + 1}`, x, 23.4, z, 0.7, 3.8, 0.7, '#2b2620')),
+        P('teto', -12.8, 27.2, -2.8, 5.6, 0.8, 5.6, '#2b2620'), P('cupula', -11.8, 28, -1.8, 3.6, 1, 3.6, '#4a3b2a'), P('bico', -10.8, 29, -0.8, 1.6, 0.8, 1.6, '#4a3b2a'),
+        P('alça esq', -11.2, 29.6, -0.2, 0.4, 1.8, 0.4, '#8d92a3'), P('alça dir', -9.2, 29.6, -0.2, 0.4, 1.8, 0.4, '#8d92a3'), P('alça topo', -11.2, 31.2, -0.2, 2.4, 0.4, 0.4, '#8d92a3')]; },
+    'Asas de energia': () => pair([[[1.5, 21], [6, 25], [11, 27], [16, 30]], [[1.5, 20], [7, 22], [12, 23], [17, 25]], [[1.5, 19], [6, 19], [11, 19.5], [15, 20.5]], [[1.5, 18], [5, 16], [9, 15], [12, 15]]]
+      .flatMap((pts, i) => chain(`raio ${i + 1}`, 'body', pts, 1.5, 0.5, 2.8 + i * 0.05, ['#d8fbff', '#4cd3f0', '#2aa9d8'], { anim: { ...flap, phase: i * 25 }, fx: { type: 'wave', speed: 2 } })
+        .map(c => Object.assign(c, { from: rotate(rotate(c.from.map((v, k) => v + c.size[k] / 2), c.rot, c.pivot), c.rot.map(v => -v), [1, 20, 2.8]).map((v, k) => v - c.size[k] / 2), pivot: [1, 20, 2.8] })))),
+  });
+
   for (const [name, make] of Object.entries(TEMPLATES)) TEMPLATES[name] = () => make().map(c => Object.assign(c, { shade: true }));
 
   const CATEGORIES = {
