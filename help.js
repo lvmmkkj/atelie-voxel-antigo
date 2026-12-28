@@ -1,7 +1,8 @@
 'use strict';
 // Uma lista so para a central de ajuda e para as dicas ao passar o mouse: [secao, nome, seletor, explicacao]
 const HELP = [
-  ['Começando', 'Passo a passo', null, 'Escolha uma categoria à esquerda, clique num modelo, ajuste na aba Ajustar, pinte na aba Pintar, anime na aba Animar e clique em Exportar.'],
+  ['Começando', 'Passo a passo', null, 'Escolha uma categoria à esquerda, clique num modelo, ajuste no modo Editar, pinte no modo Pintar, anime no modo Animar e clique em Exportar.'],
+  ['Começando', 'Tutorial', '#tutBtn', 'Guia na tela, um passo de cada vez: cosmético 3D ou capa para o Yin Client.'],
   ['Começando', 'Girar e aproximar', '#gl', 'Arraste o fundo (ou use o botão direito) para girar a câmera. A roda do mouse aproxima e afasta.'],
   ['Começando', 'Tela inicial', '#helpBtn', 'Abre os atalhos para cada tipo de cosmético. Não apaga o seu projeto.'],
   ['Projeto', 'Nome do projeto', '#name', 'É o nome usado nos arquivos exportados.'],

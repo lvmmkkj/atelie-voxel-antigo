@@ -28,8 +28,10 @@ C.scale(two, 2);
 assert.deepStrictEqual([two[0].from[0], two[1].from[0], two[0].size[0]], [-2, 2, 4]);
 const art = new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 255, 255]); // 2x2
 assert.strictEqual(C.voxelize(art, 2, 2).length, 2);
-const tex = { w: a.W, h: a.H, d: a.data }, imported = C.fromBbmodel(bb, [tex]);
-assert.strictEqual(imported.length, model.cubes.length);
+// a importacao aceita ate 1000 cubos, e o catalogo inteiro junto passa disso
+assert.throws(() => C.fromBbmodel({ ...bb, elements: Array(1001).fill(bb.elements[0]) }, []), /1000/);
+const tex = { w: a.W, h: a.H, d: a.data }, imported = C.fromBbmodel({ ...bb, elements: bb.elements.slice(0, 1000) }, [tex]);
+assert.strictEqual(imported.length, Math.min(1000, model.cubes.length));
 assert.deepStrictEqual(imported[0].faces.north.d, model.cubes[0].faces.north.d);
 assert.strictEqual(imported[0].part, model.cubes[0].part);
 assert.throws(() => C.fromBbmodel({}, []));
@@ -52,3 +54,6 @@ for (const n of C.CATEGORIES.Realistas) {
   const atlas = C.pack(m.cubes);
   for (const e of JSON.parse(C.javaModel(m, atlas).json).elements) for (const v of [...e.from, ...e.to]) assert(v >= -16 && v <= 32, n + ': fora do limite Java');
 }
+
+// todo modelo pronto cabe no limite de envio ao Yin Client (200 peças), menos os realistas, que já eram maiores
+for (const n of Object.keys(C.TEMPLATES).filter(n => !C.CATEGORIES.Realistas.includes(n))) assert(C.TEMPLATES[n]().length <= 200, n + ': peças demais');

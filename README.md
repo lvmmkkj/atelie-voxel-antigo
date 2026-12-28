@@ -25,6 +25,8 @@
 
 Aperte **F1** dentro do programa para ver o que cada função faz.
 
+**Primeira vez?** Siga o [tutorial da capa em 5 passos](docs/TUTORIAL.md).
+
 ## Cenários
 
 ![Seis dos cenários](docs/cenarios.jpg)

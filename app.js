@@ -254,6 +254,8 @@ all('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool)));
 $('helpBtn').onclick = () => $('help').showModal();
 all('#exportMenu button').forEach(b => b.addEventListener('click', () => ($('exportMenu').open = false)));
 addEventListener('pointerdown', e => { if (!$('exportMenu').contains(e.target)) $('exportMenu').open = false; });
+addEventListener('pointerdown', e => all('.mb').forEach(m => { if (!m.contains(e.target)) m.open = false; }));
+all('.mb button').forEach(b => b.addEventListener('click', () => (b.closest('details').open = false)));
 function hint() {
   $('hint').textContent = tool === 'move' ? 'Arraste uma peça para mover • arraste o fundo para girar'
     : tool === 'select' ? 'Clique numa peça para escolher • arraste o fundo para girar • roda: zoom'
@@ -562,12 +564,13 @@ upload(tex.shadow, (() => {
   return c;
 })());
 tex.floor = gl.createTexture();
-upload(tex.floor, (() => { // palco: brilho, aneis e sombra sob o boneco
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const x = c.getContext('2d'), disc = (r, stops) => { const g = x.createRadialGradient(256, 256, 0, 256, 256, r); stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.beginPath(); x.arc(256, 256, r, 0, 7); x.fill(); };
-  disc(256, [[0, '#8b7bff66'], [0.65, '#4c55b044'], [1, '#4cd3f000']]);
-  for (const [r, col, w] of [[190, '#8b7bffcc', 4], [178, '#4cd3f066', 2], [120, '#ffffff22', 2]]) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.arc(256, 256, r, 0, 7); x.stroke(); }
-  disc(90, [[0, '#000000bb'], [1, '#00000000']]);
+upload(tex.floor, (() => { // grade de editor: 44x44 pixels do jogo, um quadrado a cada 2, bloco central em destaque
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const x = c.getContext('2d'), px = v => 512 + v * 1024 / 44;
+  const line = (x1, z1, x2, z2, color, width) => { x.strokeStyle = color; x.lineWidth = width; x.beginPath(); x.moveTo(px(x1), px(z1)); x.lineTo(px(x2), px(z2)); x.stroke(); };
+  for (let v = -20; v <= 20; v += 2) { line(v, -20, v, 20, '#8b92a355', 2); line(-20, v, 20, v, '#8b92a355', 2); }
+  x.strokeStyle = '#aab1c2cc'; x.lineWidth = 3; x.strokeRect(px(-8), px(-8), px(8) - px(-8), px(8) - px(-8));
+  line(-20, 0, 20, 0, '#e0616ecc', 3); line(0, -20, 0, 20, '#4c8dffcc', 3);
   return c;
 })());
 
@@ -682,7 +685,7 @@ function setScene(item) {
   $('view').className = item.sky || item.css ? '' : 'checker';
   $('view').style.backgroundImage = cssOf(item.css);
   all('#scenes button').forEach(b => b.classList.toggle('on', b.dataset.scene === item.name));
-  localStorage.setItem('estudio_cenario', item.name);
+  localStorage.setItem('estudio_cenario2', item.name);
 }
 // miniaturas: fotos reais de cada mundo, tiradas na primeira vez que o menu abre
 function thumbnails() {
@@ -955,7 +958,77 @@ fillCape(false); ARTS['Yin-Yang']($('bg1').value, '#f2f3f7');
   catch { if (saved) localStorage.setItem('estudio_recuperar', saved); saved = null; }
   if (!saved) { model.cubes = newGroup(C.TEMPLATES['Asas de anjo']().map(c => Object.assign(c, { layer: 'Asas de anjo' }))); sel = model.cubes[0].id; changed(); }
   cam.yaw = 2.6; hint();
-  setScene(SCENES.find(i => i.name === localStorage.getItem('estudio_cenario')) || SCENES[0]);
+  setScene(SCENES.find(i => i.name === localStorage.getItem('estudio_cenario2')) || SCENES[0]);
   requestAnimationFrame(frame);
   if (!localStorage.getItem('estudio_inicio')) { localStorage.setItem('estudio_inicio', '1'); $('help').showModal(); }
 })();
+
+// ---------- tutorial passo a passo ----------
+// [titulo, texto, o que destacar, aba do painel direito, avanca sozinho ao clicar]
+const TUTORIALS = {
+  'Cosmético 3D': [
+    ['Abra os Cosméticos 3D', 'Clique em Cosméticos 3D, no topo.', '#tabModel', 'adjust', true],
+    ['Escolha a categoria', 'Na barra da esquerda, clique em Asas (ou outra que quiser).', '#cats [data-cat="Asas"]', 'adjust', true],
+    ['Coloque um modelo', 'Clique num modelo. Ele aparece no boneco.', '#gallery', 'adjust', true],
+    ['Gire a câmera', 'Arraste o fundo para girar e use a roda do mouse para aproximar. Os botões Frente, Costas e Lado ajudam.', '#viewbar', 'adjust'],
+    ['Mova a peça', 'Use a ferramenta Mover (M) para arrastar, ou as setas de Posição na direita.', '[data-tool=move]', 'adjust', true],
+    ['Ajuste o tamanho', 'Clique em Aumentar ou Diminuir. Errou? Ctrl+Z.', '#bigger', 'adjust'],
+    ['Duplicar e espelhar', 'Duplicar copia a peça. Espelhar cria a do outro lado.', '#dup', 'adjust'],
+    ['Entre no modo Pintar', 'Clique em Pintar, no topo.', 'header [data-goto=paint]', 'adjust', true],
+    ['Escolha a cor', 'Clique numa cor pronta ou no seletor.', '#swatches', 'paint'],
+    ['Pinte', 'Com o Lápis, pinte direto no modelo. Balde preenche, Borracha apaga e Textura dá sombra.', '#tools', 'paint'],
+    ['Entre no modo Animar', 'Clique em Animar, no topo.', 'header [data-goto=anim]', 'paint', true],
+    ['Dê movimento', 'Escolha um Movimento, como Bater asas ou Flutuar, e ajuste Velocidade e Força.', '.card:has(> #anim-move)', 'anim'],
+    ['Efeito de cor', 'Arco-íris, Brilho, Reflexo e outros. Opcional.', '.card:has(> #anim-fx)', 'anim'],
+    ['Camadas', 'Cada cosmético é uma camada: o olho esconde, o cadeado protege e a lixeira apaga.', '#layers', 'adjust'],
+    ['Confira o visual', 'Transparente e Só o cosmético mostram o encaixe. Em Cenário dá para trocar o fundo das fotos.', '#showbar', 'adjust'],
+    ['Salve o projeto', 'Abra Arquivo → Salvar para continuar depois.', '.mb summary', 'adjust'],
+    ['Abra o Exportar', 'Clique em Exportar.', '#exportMenu summary', 'adjust', true],
+    ['Baixe o cosmético', 'Pacote completo (.zip) traz todos os formatos. Blockbench, Bedrock e Java saem separados.', '[data-exp=zip]', 'adjust', true],
+  ],
+  'Capa para o Yin Client': [
+    ['Abra as Capas', 'Clique na aba Capas, no topo.', '#tabCape', 'paint', true],
+    ['Faça o fundo', 'Escolha duas cores na esquerda e clique em Degradê.', '#bgGrad', 'paint', true],
+    ['Coloque um desenho', 'Clique num desenho pronto, como Galáxia. Não gostou? Ctrl+Z.', '#arts', 'paint'],
+    ['Sua imagem', 'Opcional: Importar imagem, depois ajuste o zoom e a posição.', '#imgBtn', 'paint'],
+    ['Escolha a cor do texto', 'Na direita, clique na cor do seu texto.', '#swatches', 'paint'],
+    ['Escreva seu nick', 'Digite no campo, ajuste Tamanho e Altura e clique em Escrever.', '#txtAdd', 'paint', true],
+    ['Retoque', 'Pinte os detalhes no quadro da capa, na direita.', '#capeCanvas', 'paint'],
+    ['Deixe parada', 'Em Animação da capa, deixe Parada: o Yin Client não importa capa animada.', '#capeFx', 'paint'],
+    ['Abra o Exportar', 'Clique em Exportar.', '#exportMenu summary', 'paint', true],
+    ['Baixe a capa', 'Clique em Capa para Yin Client. O PNG vai para os Downloads.', '#expYin', 'paint', true],
+    ['Use no jogo', 'No Yin Client: Cosméticos → Capas → Escolher imagem e selecione o PNG.', null, 'paint'],
+  ],
+};
+let tutSteps = null, tutStep = -1;
+function tutorial(i) {
+  all('.guide').forEach(e => e.classList.remove('guide'));
+  tutStep = tutSteps && i < tutSteps.length ? i : -1;
+  const choosing = !tutSteps;
+  $('tutorial').classList.toggle('hide', tutStep < 0 && !choosing);
+  $('tutChoose').classList.toggle('hide', !choosing);
+  $('tutPrev').classList.toggle('hide', choosing); $('tutNext').classList.toggle('hide', choosing);
+  if (choosing) { $('tutTitle').textContent = 'O que você quer aprender?'; $('tutText').textContent = ''; $('tutCount').textContent = ''; return; }
+  if (tutStep < 0) return;
+  const [title, text, selector, pane] = tutSteps[i], cape = tutSteps === TUTORIALS['Capa para o Yin Client'];
+  if (i > 0) { if ((tab === 'cape') !== cape) setTab(cape ? 'cape' : 'model'); if (!cape) setPane(pane); }
+  $('exportMenu').open = !!selector && !!document.querySelector(selector).closest('#exportMenu .menu');
+  $('tutTitle').textContent = title; $('tutText').textContent = text; $('tutCount').textContent = `${i + 1} de ${tutSteps.length}`;
+  $('tutPrev').disabled = i === 0;
+  $('tutNext').textContent = i === tutSteps.length - 1 ? 'Concluir' : 'Próximo';
+  if (selector) { const el = document.querySelector(selector); el.classList.add('guide'); el.scrollIntoView({ block: 'nearest' }); }
+}
+const tutStart = () => { $('help').close(); tutSteps = null; tutorial(0); };
+const tutExit = () => { tutSteps = []; tutorial(0); };
+$('tutChoose').replaceChildren(...Object.keys(TUTORIALS).map(k => button(k, () => { tutSteps = TUTORIALS[k]; tutorial(0); })));
+$('tutBtn').onclick = $('tutStart').onclick = tutStart;
+$('tutNext').onclick = () => tutorial(tutStep + 1);
+$('tutPrev').onclick = () => tutorial(tutStep - 1);
+$('tutExit').onclick = tutExit;
+// fazer a acao pedida tambem avanca
+addEventListener('click', e => {
+  const step = tutSteps?.[tutStep];
+  if (step?.[4] && e.target.closest(step[2])) setTimeout(() => tutorial(tutStep + 1));
+});
+// o menu Exportar fecha ao clicar fora: cliques no tutorial nao contam
+$('tutorial').onpointerdown = e => e.stopPropagation();
