@@ -963,40 +963,72 @@ fillCape(false); ARTS['Yin-Yang']($('bg1').value, '#f2f3f7');
   if (!localStorage.getItem('estudio_inicio')) { localStorage.setItem('estudio_inicio', '1'); $('help').showModal(); }
 })();
 
-// ---------- tutorial passo a passo: capa para o Yin Client ----------
-const TUTORIAL = [
-  ['Abra as Capas', 'Clique na aba Capas, no topo.', '#tabCape'],
-  ['Faça o fundo', 'Escolha duas cores na esquerda e clique em Degradê.', '#bgGrad'],
-  ['Coloque um desenho', 'Clique num desenho pronto, como Galáxia. Não gostou? Ctrl+Z.', '#arts'],
-  ['Escolha a cor do texto', 'Na direita, clique na cor do seu texto.', '#swatches'],
-  ['Escreva seu nick', 'Digite no campo, ajuste Tamanho e Altura e clique em Escrever.', '#txtAdd'],
-  ['Abra o Exportar', 'Clique em Exportar, no canto de cima.', '#exportMenu summary'],
-  ['Baixe a capa', 'Clique em Capa para Yin Client. O PNG vai para os Downloads.', '#expYin'],
-  ['Use no jogo', 'No Yin Client: Cosméticos → Capas → Escolher imagem e selecione o PNG.', null],
-];
-let tutStep = -1;
+// ---------- tutorial passo a passo ----------
+// [titulo, texto, o que destacar, aba do painel direito, avanca sozinho ao clicar]
+const TUTORIALS = {
+  'Cosmético 3D': [
+    ['Abra os Cosméticos 3D', 'Clique em Cosméticos 3D, no topo.', '#tabModel', 'adjust', true],
+    ['Escolha a categoria', 'Na barra da esquerda, clique em Asas (ou outra que quiser).', '#cats [data-cat="Asas"]', 'adjust', true],
+    ['Coloque um modelo', 'Clique num modelo. Ele aparece no boneco.', '#gallery', 'adjust', true],
+    ['Gire a câmera', 'Arraste o fundo para girar e use a roda do mouse para aproximar. Os botões Frente, Costas e Lado ajudam.', '#viewbar', 'adjust'],
+    ['Mova a peça', 'Use a ferramenta Mover (M) para arrastar, ou as setas de Posição na direita.', '[data-tool=move]', 'adjust', true],
+    ['Ajuste o tamanho', 'Clique em Aumentar ou Diminuir. Errou? Ctrl+Z.', '#bigger', 'adjust'],
+    ['Duplicar e espelhar', 'Duplicar copia a peça. Espelhar cria a do outro lado.', '#dup', 'adjust'],
+    ['Entre no modo Pintar', 'Clique em Pintar, no topo.', 'header [data-goto=paint]', 'adjust', true],
+    ['Escolha a cor', 'Clique numa cor pronta ou no seletor.', '#swatches', 'paint'],
+    ['Pinte', 'Com o Lápis, pinte direto no modelo. Balde preenche, Borracha apaga e Textura dá sombra.', '#tools', 'paint'],
+    ['Entre no modo Animar', 'Clique em Animar, no topo.', 'header [data-goto=anim]', 'paint', true],
+    ['Dê movimento', 'Escolha um Movimento, como Bater asas ou Flutuar, e ajuste Velocidade e Força.', '#anim-move', 'anim'],
+    ['Efeito de cor', 'Arco-íris, Brilho, Reflexo e outros. Opcional.', '#anim-fx', 'anim'],
+    ['Camadas', 'Cada cosmético é uma camada: o olho esconde, o cadeado protege e a lixeira apaga.', '#layers', 'adjust'],
+    ['Confira o visual', 'Transparente e Só o cosmético mostram o encaixe. Em Cenário dá para trocar o fundo das fotos.', '#showbar', 'adjust'],
+    ['Salve o projeto', 'Abra Arquivo → Salvar para continuar depois.', '.mb summary', 'adjust'],
+    ['Abra o Exportar', 'Clique em Exportar.', '#exportMenu summary', 'adjust', true],
+    ['Baixe o cosmético', 'Pacote completo (.zip) traz todos os formatos. Blockbench, Bedrock e Java saem separados.', '[data-exp=zip]', 'adjust', true],
+  ],
+  'Capa para o Yin Client': [
+    ['Abra as Capas', 'Clique na aba Capas, no topo.', '#tabCape', 'paint', true],
+    ['Faça o fundo', 'Escolha duas cores na esquerda e clique em Degradê.', '#bgGrad', 'paint', true],
+    ['Coloque um desenho', 'Clique num desenho pronto, como Galáxia. Não gostou? Ctrl+Z.', '#arts', 'paint'],
+    ['Sua imagem', 'Opcional: Importar imagem, depois ajuste o zoom e a posição.', '#imgBtn', 'paint'],
+    ['Escolha a cor do texto', 'Na direita, clique na cor do seu texto.', '#swatches', 'paint'],
+    ['Escreva seu nick', 'Digite no campo, ajuste Tamanho e Altura e clique em Escrever.', '#txtAdd', 'paint', true],
+    ['Retoque', 'Pinte os detalhes no quadro da capa, na direita.', '#capeCanvas', 'paint'],
+    ['Deixe parada', 'Em Animação da capa, deixe Parada: o Yin Client não importa capa animada.', '#capeFx', 'paint'],
+    ['Abra o Exportar', 'Clique em Exportar.', '#exportMenu summary', 'paint', true],
+    ['Baixe a capa', 'Clique em Capa para Yin Client. O PNG vai para os Downloads.', '#expYin', 'paint', true],
+    ['Use no jogo', 'No Yin Client: Cosméticos → Capas → Escolher imagem e selecione o PNG.', null, 'paint'],
+  ],
+};
+let tutSteps = null, tutStep = -1;
 function tutorial(i) {
   all('.guide').forEach(e => e.classList.remove('guide'));
-  tutStep = i < TUTORIAL.length ? i : -1;
-  $('tutorial').classList.toggle('hide', tutStep < 0);
+  tutStep = tutSteps && i < tutSteps.length ? i : -1;
+  const choosing = !tutSteps;
+  $('tutorial').classList.toggle('hide', tutStep < 0 && !choosing);
+  $('tutChoose').classList.toggle('hide', !choosing);
+  $('tutPrev').classList.toggle('hide', choosing); $('tutNext').classList.toggle('hide', choosing);
+  if (choosing) { $('tutTitle').textContent = 'O que você quer aprender?'; $('tutText').textContent = ''; $('tutCount').textContent = ''; return; }
   if (tutStep < 0) return;
-  const [title, text, selector] = TUTORIAL[i];
-  if (i > 0 && tab !== 'cape') setTab('cape');
-  $('exportMenu').open = i === 6;
-  $('tutTitle').textContent = title; $('tutText').textContent = text; $('tutCount').textContent = `${i + 1} de ${TUTORIAL.length}`;
+  const [title, text, selector, pane] = tutSteps[i], cape = tutSteps === TUTORIALS['Capa para o Yin Client'];
+  if (i > 0) { if ((tab === 'cape') !== cape) setTab(cape ? 'cape' : 'model'); if (!cape) setPane(pane); }
+  $('exportMenu').open = !!selector && !!document.querySelector(selector).closest('#exportMenu .menu');
+  $('tutTitle').textContent = title; $('tutText').textContent = text; $('tutCount').textContent = `${i + 1} de ${tutSteps.length}`;
   $('tutPrev').disabled = i === 0;
-  $('tutNext').textContent = i === TUTORIAL.length - 1 ? 'Concluir' : 'Próximo';
+  $('tutNext').textContent = i === tutSteps.length - 1 ? 'Concluir' : 'Próximo';
   if (selector) { const el = document.querySelector(selector); el.classList.add('guide'); el.scrollIntoView({ block: 'nearest' }); }
 }
-const tutStart = () => { $('help').close(); tutorial(0); };
+const tutStart = () => { $('help').close(); tutSteps = null; tutorial(0); };
+const tutExit = () => { tutSteps = []; tutorial(0); };
+$('tutChoose').replaceChildren(...Object.keys(TUTORIALS).map(k => button(k, () => { tutSteps = TUTORIALS[k]; tutorial(0); })));
 $('tutBtn').onclick = $('tutStart').onclick = tutStart;
 $('tutNext').onclick = () => tutorial(tutStep + 1);
 $('tutPrev').onclick = () => tutorial(tutStep - 1);
-$('tutExit').onclick = () => tutorial(TUTORIAL.length);
-// fazer a acao pedida tambem avanca (arts e cores ficam para o botao, para dar tempo de testar)
+$('tutExit').onclick = tutExit;
+// fazer a acao pedida tambem avanca
 addEventListener('click', e => {
-  const selector = TUTORIAL[tutStep]?.[2];
-  if (selector && !['#arts', '#swatches'].includes(selector) && e.target.closest(selector)) setTimeout(() => tutorial(tutStep + 1));
+  const step = tutSteps?.[tutStep];
+  if (step?.[4] && e.target.closest(step[2])) setTimeout(() => tutorial(tutStep + 1));
 });
 // o menu Exportar fecha ao clicar fora: cliques no tutorial nao contam
 $('tutorial').onpointerdown = e => e.stopPropagation();
