@@ -245,6 +245,43 @@
   #tutorial b { color: #fff; }
   #tutorial .row button:first-of-type { margin-left: auto; }
   .guide { outline: 2px solid #ffd166 !important; outline-offset: 2px; }
+  /* leiaute de editor: menus no topo, modos a direita, camadas em cima e barra de status */
+  :root { --bg: #17191d; --panel: #21252b; --raise: #282c34; --line: #181a1f; --text: #cacad4; --dim: #848891; --accent: #3e90ff; --accent-soft: #3e90ff30; }
+  button, select, input, .glass, .menu, .seg, .entry, p.card, dialog, #msg, #sceneMenu summary, #exportMenu summary, #gallery button, .start button, #list .layer, #list .piece, #cats button, #viewbar, #tutorial, .logo i { border-radius: 0; }
+  button:hover { background: #3a404c; border-color: var(--line); }
+  button.on:hover, .primary:hover { background: #5aa1ff; }
+  header { height: 36px; background: var(--bg); gap: 2px; padding: 0 0 0 8px; }
+  .logo span { display: none; } .logo i { width: 22px; height: 22px; }
+  .mb { position: relative; } .mb summary { list-style: none; padding: 8px 10px; color: var(--text); } .mb summary::-webkit-details-marker { display: none; }
+  .mb summary:hover, .mb[open] summary { background: var(--raise); }
+  .mb .menu { left: 0; right: auto; top: 100%; width: 220px; padding: 2px; gap: 0; }
+  header .mb .menu button { flex-direction: row; justify-content: flex-start; align-items: center; padding: 7px 10px; }
+  .mb kbd { margin-left: auto; font: inherit; color: var(--dim); }
+  header .seg { margin-left: 8px; padding: 0; border: 0; gap: 0; align-self: flex-end; }
+  header .seg button { height: 30px; } header .seg button.on { background: var(--panel); }
+  #name { margin-inline: auto; width: 200px; text-align: center; padding-block: 3px; }
+  header .push { margin-left: 0; }
+  header .tabs { padding: 0; border: 0; gap: 0; background: none; align-self: stretch; margin-left: 8px; }
+  header .tabs button { flex: none; padding: 0 12px; border: 0; }
+  header .tabs button.on { background: var(--accent); color: #fff; }
+  #exportMenu summary { padding: 7px 14px; }
+  .side { top: 36px; bottom: 22px; }
+  #layers { order: -1; border-top: 0; border-bottom: 2px solid var(--line); background: var(--panel); flex-basis: 34%; max-height: 34%; padding: 0 0 4px; gap: 0; }
+  #layers > .row { padding: 3px 8px; background: var(--bg); }
+  #layers h3, .card h3 { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--text); }
+  .card h3 { margin-inline: -14px; padding: 4px 14px; background: var(--bg); }
+  #list { gap: 0; } #list .layer { background: none; border: 0; }
+  #list .layer.on { background: var(--accent-soft); }
+  #view { inset: 70px 300px 22px 376px; background-color: #282c34; }
+  #showbar { top: 36px; height: 34px; }
+  #tools { top: 70px; bottom: 22px; width: 36px; padding: 2px; gap: 1px; }
+  #tools button { width: 31px; min-width: 31px; height: 31px; }
+  .dock { left: 376px; bottom: 30px; }
+  #viewbar { box-shadow: none; padding: 2px; }
+  #msg { top: 78px; }
+  #status { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 22px; display: flex; justify-content: space-between; align-items: center; padding: 0 10px; background: var(--bg); color: var(--dim); font-size: 11px; }
+  #status #hint { margin: 0; padding: 0; visibility: visible; white-space: nowrap; }
+  @media (max-width: 1100px) { #view { inset: 70px 250px 22px 326px; } .dock { left: 326px; } #name { width: 90px !important; } header .tabs button { padding: 0 7px; } header .tabs svg, #tutBtn span, #tabModel svg, #tabCape svg { display: none; } }
 </style>
 </head>
 <body>
@@ -252,13 +289,16 @@
 <div id="view"><canvas id="gl" aria-label="Visualização 3D"></canvas></div>
 <header class="glass">
   <div class="logo"><i><svg class="i"><use href="#i-logo"/></svg></i><span>Ateliê Voxel</span></div>
+  <details class="mb"><summary>Arquivo</summary><div class="menu"><button id="newBtn"><svg class="i"><use href="#i-new"/></svg><span>Novo</span><kbd></kbd></button><button id="openBtn"><svg class="i"><use href="#i-open"/></svg><span>Abrir</span><kbd></kbd></button><button id="saveBtn"><svg class="i"><use href="#i-save"/></svg><span>Salvar</span><kbd></kbd></button></div></details>
+  <details class="mb"><summary>Editar</summary><div class="menu"><button id="undo"><svg class="i"><use href="#i-undo"/></svg><span>Desfazer</span><kbd>Ctrl+Z</kbd></button><button id="redo"><svg class="i"><use href="#i-redo"/></svg><span>Refazer</span><kbd>Ctrl+Y</kbd></button></div></details>
   <div class="seg"><button id="tabModel" class="on"><svg class="i"><use href="#i-cube"/></svg><span>Cosméticos 3D</span></button><button id="tabCape"><svg class="i"><use href="#i-cape"/></svg><span>Capas</span></button></div>
   <input id="name" value="Meu Cosmetico" aria-label="Nome do projeto" style="width:150px">
-  <div class="group"><button id="newBtn"><svg class="i"><use href="#i-new"/></svg><span>Novo</span></button><button id="openBtn"><svg class="i"><use href="#i-open"/></svg><span>Abrir</span></button><button id="saveBtn"><svg class="i"><use href="#i-save"/></svg><span>Salvar</span></button></div>
-  <div class="group"><button id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg class="i"><use href="#i-undo"/></svg></button><button id="redo" title="Refazer (Ctrl+Y)" aria-label="Refazer"><svg class="i"><use href="#i-redo"/></svg></button></div>
   <button id="tutBtn" class="push" title="Tutorial passo a passo"><svg class="i"><use href="#i-bulb"/></svg><span>Tutorial</span></button>
   <button id="manualBtn" title="Central de ajuda (F1)"><svg class="i"><use href="#i-help"/></svg><span>Ajuda</span></button>
   <button id="helpBtn" title="Tela inicial e ajuda"><svg class="i"><use href="#i-home"/></svg><span>Início</span></button>
+  <div class="tabs model" role="tablist">
+    <button data-goto="adjust" class="on"><svg class="i"><use href="#i-sliders"/></svg><span>Editar</span></button><button data-goto="paint"><svg class="i"><use href="#i-palette"/></svg><span>Pintar</span></button><button data-goto="anim"><svg class="i"><use href="#i-spark"/></svg><span>Animar</span></button>
+  </div>
   <details id="exportMenu">
     <summary class="primary"><svg class="i"><use href="#i-export"/></svg><span>Exportar</span></summary>
     <div class="menu model">
@@ -314,9 +354,6 @@
 </aside>
 
 <aside id="right" class="side glass" data-pane="adjust">
-  <div class="tabs model" role="tablist">
-    <button data-goto="adjust" class="on"><svg class="i"><use href="#i-sliders"/></svg><span>Ajustar</span></button><button data-goto="paint"><svg class="i"><use href="#i-palette"/></svg><span>Pintar</span></button><button data-goto="anim"><svg class="i"><use href="#i-spark"/></svg><span>Animar</span></button>
-  </div>
   <div class="scroll">
     <p class="card dim noSel model">Escolha um modelo à esquerda ou clique numa peça no boneco.</p>
     <div id="props" class="model hide">
@@ -394,12 +431,12 @@
 </div>
 
 <div class="dock">
-  <div id="hint"></div>
   <div class="glass" id="viewbar">
     <button data-view="0">Frente</button><button data-view="3.14159">Costas</button><button data-view="1.5708">Lado</button>
     <button id="animBtn" class="on"><svg class="i"><use href="#i-play"/></svg><span>Animar</span></button><button id="walkBtn"><svg class="i"><use href="#i-walk"/></svg><span>Andar</span></button><button id="skinBtn"><svg class="i"><use href="#i-user"/></svg><span>Skin</span></button><button id="shotBtn"><svg class="i"><use href="#i-camera"/></svg><span>Foto</span></button>
   </div>
 </div>
+<footer id="status"><div id="hint"></div><span>Ateliê Voxel</span></footer>
 <div id="msg" role="status"></div>
 <section id="tutorial" class="hide" aria-live="polite">
   <div class="row"><b id="tutTitle" style="flex:1"></b><span id="tutCount" class="dim"></span></div>

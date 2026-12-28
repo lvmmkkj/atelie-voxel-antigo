@@ -254,6 +254,8 @@ all('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool)));
 $('helpBtn').onclick = () => $('help').showModal();
 all('#exportMenu button').forEach(b => b.addEventListener('click', () => ($('exportMenu').open = false)));
 addEventListener('pointerdown', e => { if (!$('exportMenu').contains(e.target)) $('exportMenu').open = false; });
+addEventListener('pointerdown', e => all('.mb').forEach(m => { if (!m.contains(e.target)) m.open = false; }));
+all('.mb button').forEach(b => b.addEventListener('click', () => (b.closest('details').open = false)));
 function hint() {
   $('hint').textContent = tool === 'move' ? 'Arraste uma peça para mover • arraste o fundo para girar'
     : tool === 'select' ? 'Clique numa peça para escolher • arraste o fundo para girar • roda: zoom'
