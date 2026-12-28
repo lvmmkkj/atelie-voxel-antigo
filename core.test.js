@@ -1,7 +1,7 @@
 // node core.test.js
 const assert = require('assert'), C = require('./core.js');
 assert.deepStrictEqual(Object.values(C.CATEGORIES).flat().sort(), Object.keys(C.TEMPLATES).sort());
-const model = { name: 'Teste Á', res: 2, cubes: [...Object.values(C.TEMPLATES), ...Object.values(C.PRIMITIVES)].flatMap(f => f()) };
+const model = { name: 'Teste Á', res: 2, cubes: [...Object.keys(C.TEMPLATES).filter(n => !C.CATEGORIES.Realistas.includes(n)).map(n => C.TEMPLATES[n]), ...Object.values(C.PRIMITIVES)].flatMap(f => f()) };
 model.cubes.forEach(c => C.syncFaces(c, model.res));
 const a = C.pack(model.cubes);
 const used = new Set();
@@ -43,3 +43,12 @@ one.set(0, 0, 0, 'stone'); assert.strictEqual(S.mesh(one).length, 6 * 6 * 6);
 one.set(1, 0, 0, 'stone'); assert.strictEqual(S.mesh(one).length, 10 * 6 * 6);
 for (const p of S.SCENES.filter(p => p.sky)) { const b = S.build(p); assert(b.vertices.length > 1000 && b.vertices.every(Number.isFinite), p.name); }
 console.log('ok', model.cubes.length, 'peças, atlas', a.W);
+
+// Os realistas têm muitas peças: cada um, sozinho, cabe no limite de importação e exporta.
+for (const n of C.CATEGORIES.Realistas) {
+  const m = { name: n, res: 2, cubes: C.TEMPLATES[n]() };
+  assert(m.cubes.length <= 300, n + ': peças demais');
+  m.cubes.forEach(c => C.syncFaces(c, m.res));
+  const atlas = C.pack(m.cubes);
+  for (const e of JSON.parse(C.javaModel(m, atlas).json).elements) for (const v of [...e.from, ...e.to]) assert(v >= -16 && v <= 32, n + ': fora do limite Java');
+}

@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Instalador do Atelie Voxel")]
 [assembly: AssemblyProduct("Atelie Voxel")]
-[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 static class Instalador
 {
@@ -18,7 +18,7 @@ static class Instalador
     static extern bool SetProcessDPIAware();
 
     const string Nome = "Ateliê Voxel";
-    const string Versao = "1.1.1";
+    const string Versao = "1.2.0";
     const string Chave = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AtelieVoxel";
     const string Desinstalador = "Desinstalar.exe";
     static readonly string[] Arquivos = { "index.html", "app.js", "core.js", "help.js", "scenes.js", "icon.ico" };

@@ -180,7 +180,7 @@ function thumb(cubes) {
 }
 const button = (label, onclick, ...children) => { const b = document.createElement('button'); b.append(...children, label); b.onclick = onclick; return b; };
 function addNamed(name, make) { add(make(), name); say(`${name} adicionado. Use Mover (M) para ajustar.`); }
-const ICONS = { 'Animados': 'spark', 'Chapéus e cabeça': 'hat', 'Rosto': 'glasses', 'Escudos': 'shield', 'Asas': 'wing', 'Costas e corpo': 'bag', 'Auras e pets': 'orbit', 'Formas': 'cube', 'Meus': 'save' };
+const ICONS = { 'Realistas': 'spark', 'Animados': 'spark', 'Chapéus e cabeça': 'hat', 'Rosto': 'glasses', 'Escudos': 'shield', 'Asas': 'wing', 'Costas e corpo': 'bag', 'Auras e pets': 'orbit', 'Formas': 'cube', 'Meus': 'save' };
 const SHORT = { 'Chapéus e cabeça': 'Chapéus', 'Costas e corpo': 'Costas', 'Auras e pets': 'Auras' };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS(svg.namespaceURI, 'use');

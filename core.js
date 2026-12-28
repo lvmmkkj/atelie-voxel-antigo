@@ -183,7 +183,46 @@
     'Lampião flutuante': () => [B('topo', 'root', [-12.5, 28, -2], [5, 1, 5], '#4a3b2a', { anim: float(0.5, 10) }), B('luz', 'root', [-12, 24, -1.5], [4, 4, 4], '#ffd166', { anim: float(0.5, 10), fx: { type: 'glow', speed: 2 } }), B('base', 'root', [-12.5, 23, -2], [5, 1, 5], '#4a3b2a', { anim: float(0.5, 10) }), B('alca', 'root', [-10.5, 29, 0], [1, 2, 1], '#8d92a3', { anim: float(0.5, 10) })],
   });
 
+  // ---------- realistas: muitas peças finas em curva, sem cara de bloco ----------
+  const SEG = 24;
+  // aro fechado: os segmentos se sobrepoem um pouco para a curva sair lisa
+  const curve = (name, y, radius, height, color, thick = 0.35) =>
+    ring(name, 'head', 0, y, 0, radius, SEG, [+(radius * Math.PI * 2 / SEG * 1.12).toFixed(2), height, thick], color);
+  // copa arredondada: aros que fecham ate o topo, com um tampo
+  const dome = (name, y, radius, height, colors, rows = 6) => [
+    ...Array.from({ length: rows }, (_, i) => curve(`${name} ${i + 1}`, y + i * height / rows,
+      radius * Math.cos(i / rows * 1.25), height / rows + 0.25, colors[i % colors.length], 0.6)).flat(),
+    ...[0, 45, 90, 135].map((a, i) => B(`${name} topo ${i + 1}`, 'head', [-radius * 0.34, y + height - 0.1 + i * 0.01, -radius * 0.14],
+      [radius * 0.68, 0.4, radius * 0.28], colors[(rows - 1) % colors.length], { rot: [0, a, 0] })),
+  ];
+  const bandana = (top, bottom) => [
+    ...[0, 1, 2, 3].flatMap(i => curve(`faixa ${i + 1}`, 28.9 + i * 0.5, 5.3 - i * 0.03, 0.55, i < 2 ? bottom : top)),
+    B('no', 'head', [-1, 29, 5.1], [2, 1.6, 1], bottom),
+    ...[-1, 1].map(s => B(s < 0 ? 'ponta esq' : 'ponta dir', 'head', [s * 0.9 - 0.7, 25, 5.7], [1.4, 4.4, 0.25], top,
+      { rot: [8, 0, s * 18], pivot: [s * 0.5, 29.5, 5.7], anim: { type: 'sway', speed: 0.6, amp: 6, phase: s * 60 } })),
+  ];
+  // tiras verticais com o balanco atrasado de uma para a outra: o tecido ondula
+  const cloth = (colors) => Array.from({ length: 10 }, (_, i) => B(`tira ${i + 1}`, 'body',
+    [-5 + i, 8, 2.4 + Math.sin(i / 9 * Math.PI * 2) * 0.35], [1.06, 16, 0.3], colors[i % colors.length],
+    { pivot: [0, 24, 2.4], anim: { type: 'sway', speed: 0.5, amp: 7, phase: i * 14 } }));
+
+  Object.assign(TEMPLATES, {
+    'Bandana curva': () => bandana('#c8474f', '#a53038'),
+    'Bandana de booster': () => bandana('#ff73fa', '#9b59f5'),
+    'Gorro de lã': () => [...curve('barra', 29.6, 5.3, 1.6, '#e8ecf6', 0.6), ...dome('gorro', 31.1, 5.1, 4.4, ['#c8474f', '#b83e46']),
+      ...around(8, (i, a) => B(`pompom ${i + 1}`, 'head', [Math.cos(a) * 0.6 - 0.8, 35.3, Math.sin(a) * 0.6 - 0.8], [1.6, 1.6, 1.6], '#f4f6ff', { rot: [0, i * 45, 45] }))],
+    'Chapéu cowboy': () => [...curve('aba interna', 31.3, 5.6, 0.45, '#8a5a32', 2), ...curve('aba externa', 31.4, 7.2, 0.4, '#7a4b2a', 1.8)
+      .map(c => Object.assign(c, { from: [c.from[0], c.from[1] + Math.abs(c.pivot[0]) / 6, c.from[2]], pivot: [c.pivot[0], c.pivot[1] + Math.abs(c.pivot[0]) / 6, c.pivot[2]] })),
+      ...curve('fita', 31.7, 4.6, 1, '#2b1a10', 0.7), ...dome('copa', 32.6, 4.4, 3.6, ['#8a5a32'])],
+    'Boné curvo': () => [...dome('copa', 30, 5, 3.6, ['#2b59c3']), B('botao', 'head', [-0.5, 33.6, -0.5], [1, 0.5, 1], '#1c3b85'),
+      ...[[0, -5.9, 7.6, 0], [-4, -5.6, 2.2, 28], [1.8, -5.6, 2.2, -28]].map(([x, z, w, turn], i) =>
+        B(`aba ${i + 1}`, 'head', [i ? x : -3.8, 30.1, z - 2.4], [w, 0.45, 3.4], '#1c3b85', { rot: [-7, turn, 0] }))],
+    'Capa ondulada': () => cloth(['#8b7bff', '#8172f0']),
+    'Capa de booster': () => cloth(['#3b1260', '#9b59f5', '#ff73fa', '#9b59f5', '#3b1260']),
+  });
+
   const CATEGORIES = {
+    'Realistas': ['Bandana curva', 'Bandana de booster', 'Gorro de lã', 'Chapéu cowboy', 'Boné curvo', 'Capa ondulada', 'Capa de booster'],
     'Animados': ['Auréola arco-íris', 'Asas de energia', 'Coração pulsante', 'Cristais orbitais'],
     'Chapéus e cabeça': ['Cartola', 'Gorro de Natal', 'Chapéu de palha', 'Tiara de princesa', 'Boné', 'Chapéu de mago', 'Capacete viking', 'Coroa', 'Auréola', 'Orelhas de gato', 'Chifres', 'Bandana', 'Fones de ouvido'],
     'Rosto': ['Óculos', 'Máscara'],
