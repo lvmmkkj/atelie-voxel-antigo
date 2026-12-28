@@ -209,7 +209,7 @@
 
   const build = place => { seed = 12345; const w = world(); place.build(w); return { vertices: mesh(w), lights: w.lights }; };
   const flat = (name, css) => ({ name, css });
-  const SCENES = [...PLACES, flat('Estúdio escuro', ['#2a2d39', '#111216']), flat('Estúdio claro', ['#ffffff', '#d5d9e4']), flat('Verde (chroma)', ['#00b140', '#00b140']), flat('Transparente', null)];
+  const SCENES = [flat('Estúdio escuro', ['#262b36', '#14161c']), ...PLACES, flat('Estúdio claro', ['#ffffff', '#d5d9e4']), flat('Verde (chroma)', ['#00b140', '#00b140']), flat('Transparente', null)];
   const api = { SCENES, T, W, H, HZ, atlas, sky: (g, p) => { seed = 4321; sky(g, p.sky); }, build, mesh, world, uvOf };
   if (typeof module !== 'undefined') module.exports = api; else G.Scenery = api;
 })(this);

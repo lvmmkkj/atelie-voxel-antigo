@@ -210,25 +210,37 @@
   #list .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #list .piece { padding: 3px 8px 3px 30px; cursor: pointer; color: var(--dim); border-radius: 5px; }
   #list .piece.on { color: var(--text); background: var(--accent-soft); }
-  /* visual de editor, no estilo do Blockbench */
-  :root { --bg: #1c2026; --panel: #282c34; --raise: #30353f; --line: #181a1f; --text: #cacad4; --dim: #848891; --accent: #3e90ff; --accent-soft: #3e90ff2e; --ui: "Segoe UI Variable Text", "Segoe UI", "Inter", sans-serif; --title: var(--ui); }
-  button, select, input, .glass, .menu, .seg, .entry, p.card, dialog, #msg, #sceneMenu summary, #exportMenu summary, #gallery button, .start button, #list .layer, #list .piece, #cats button, #scenes canvas, #swatches button, canvas.pix, .logo i, #hint { border-radius: 2px; }
-  button:hover { background: #3a404c; border-color: var(--line); }
-  button.on:hover, .primary:hover { background: #5aa1ff; }
-  header { height: 40px; background: var(--bg); }
-  header button, #exportMenu summary { padding-block: 4px; }
-  .side { top: 40px; background: var(--panel); }
-  #left, #right { border-color: var(--line); }
-  #view { top: 40px; background: #21252b; }
-  #tools { top: 50px; max-height: calc(100vh - 118px); }
-  #showbar { top: 48px; }
-  h2 { font-size: 13px; }
-  h3 { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--text); }
-  .card { border-bottom: 1px solid var(--line); }
-  .card h3 { margin-inline: -14px; padding: 4px 14px; background: var(--bg); }
-  .tabs { padding: 0; background: var(--bg); }
-  .tabs button.on { background: var(--panel); border-bottom-color: var(--accent); }
-  #cats button.on, #viewbar button.on, #showbar > button.on { color: #fff; }
+  /* visual de editor: paineis encaixados, uma barra em cima do 3D e ferramentas na lateral */
+  :root { --bg: #111318; --panel: #171a21; --raise: #20242d; --line: #262b35; --text: #e6e8ee; --dim: #8b92a3; --accent: #4c8dff; --accent-soft: #4c8dff24; }
+  button, select, input, #sceneMenu summary, #exportMenu summary { border-radius: 6px; }
+  button:hover { background: #2a2f3a; border-color: #363c49; }
+  button.on:hover, .primary:hover { background: #6aa0ff; }
+  header { height: 48px; background: var(--panel); }
+  .side { top: 48px; background: var(--panel); }
+  .seg { padding: 2px; gap: 2px; }
+  .seg button { background: transparent; border-color: transparent; color: var(--dim); }
+  #showbar .seg button.on, header .seg button.on { background: var(--raise); color: #fff; }
+  #view { inset: 92px 300px 0 388px; }
+  #view.void, #gl { outline: 0; }
+  #showbar { top: 48px; left: 340px; right: 300px; height: 44px; flex-wrap: nowrap; justify-content: flex-start; gap: 2px; padding: 0 8px; border-width: 0 0 1px; border-radius: 0; background: var(--panel); white-space: nowrap; }
+  #showbar .seg { margin-right: 8px; }
+  #sceneMenu { margin-left: auto; }
+  #scenes { right: 0; }
+  #tools { top: 92px; bottom: 0; left: 340px; width: 48px; max-height: none; flex-wrap: nowrap; justify-content: flex-start; padding: 6px 4px; gap: 4px; border-width: 0 1px 0 0; border-radius: 0; background: var(--panel); }
+  #tools button { width: 39px; min-width: 39px; height: 39px; flex-shrink: 0; color: var(--dim); }
+  #tools button.on { color: #fff; }
+  .dock { left: 388px; right: 300px; bottom: 14px; }
+  #viewbar { border-radius: 10px; box-shadow: 0 8px 24px #0006; }
+  #hint { background: none; color: var(--dim); }
+  h2 { font-size: 14px; }
+  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+  .scroll { gap: 12px; }
+  #gallery button, .start button { border-radius: 8px; background: #1d2129; }
+  #tutorial { border-radius: 10px; }
+  @media (max-width: 1280px) { #showbar > button, #showbar .seg button, #sceneMenu summary { padding-inline: 6px; font-size: 11px; } #showbar .seg { margin-right: 2px; } #sceneMenu summary span { display: none; } }
+  #msg { bottom: 112px; }
+  body:has(#tutorial:not(.hide)) #hint { visibility: hidden; }
+  @media (max-width: 1100px) { #showbar > button, #showbar .seg button { padding-inline: 4px; font-size: 10.5px; } #edgeBtn { display: none !important; } #view { inset: 92px 250px 0 338px; } #showbar { left: 290px; right: 250px; overflow: visible; } #tools { left: 290px; } .dock { left: 338px; right: 250px; } }
   #tutorial { position: fixed; z-index: 8; left: 50%; bottom: 64px; transform: translateX(-50%); width: min(420px, 90vw); background: var(--panel); border: 1px solid var(--accent); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 30px #000a; }
   #tutorial b { color: #fff; }
   #tutorial .row button:first-of-type { margin-left: auto; }

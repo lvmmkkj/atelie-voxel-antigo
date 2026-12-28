@@ -682,7 +682,7 @@ function setScene(item) {
   $('view').className = item.sky || item.css ? '' : 'checker';
   $('view').style.backgroundImage = cssOf(item.css);
   all('#scenes button').forEach(b => b.classList.toggle('on', b.dataset.scene === item.name));
-  localStorage.setItem('estudio_cenario', item.name);
+  localStorage.setItem('estudio_cenario2', item.name);
 }
 // miniaturas: fotos reais de cada mundo, tiradas na primeira vez que o menu abre
 function thumbnails() {
@@ -955,7 +955,7 @@ fillCape(false); ARTS['Yin-Yang']($('bg1').value, '#f2f3f7');
   catch { if (saved) localStorage.setItem('estudio_recuperar', saved); saved = null; }
   if (!saved) { model.cubes = newGroup(C.TEMPLATES['Asas de anjo']().map(c => Object.assign(c, { layer: 'Asas de anjo' }))); sel = model.cubes[0].id; changed(); }
   cam.yaw = 2.6; hint();
-  setScene(SCENES.find(i => i.name === localStorage.getItem('estudio_cenario')) || SCENES[0]);
+  setScene(SCENES.find(i => i.name === localStorage.getItem('estudio_cenario2')) || SCENES[0]);
   requestAnimationFrame(frame);
   if (!localStorage.getItem('estudio_inicio')) { localStorage.setItem('estudio_inicio', '1'); $('help').showModal(); }
 })();
