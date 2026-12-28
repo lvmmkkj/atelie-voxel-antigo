@@ -24,4 +24,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $versao = (Select-String -Path installer/Instalador.cs -Pattern 'Versao = "([0-9.]+)"').Matches[0].Groups[1].Value
-          gh release create "v$versao" dist/Instalador-Atelie-Voxel.exe --target $env:GITHUB_SHA --title "Ateliê Voxel $versao" --notes "Enviar ao Yin Client: artistas mandam cosméticos para avaliação direto do Ateliê."
+          gh release create "v$versao" dist/Instalador-Atelie-Voxel.exe --target $env:GITHUB_SHA --title "Ateliê Voxel $versao" --notes "Visual no estilo do Blockbench, tutorial passo a passo (cosmético 3D e capa) e modelos prontos refeitos."
