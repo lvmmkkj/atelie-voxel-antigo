@@ -484,6 +484,43 @@ $('expAnim').onclick = () => {
   cx.putImageData(base, 0, 0);
   download(C.slug(model.name) + '_animada.png', toBytes(out.toDataURL()), 'image/png');
 };
+// ---------- envio para avaliacao (artistas) ----------
+const SEND_URL = 'https://yinclient.discloud.dev/artista/enviar';
+all('.send').forEach(b => (b.onclick = () => {
+  $('exportMenu').open = false;
+  $('sendCode').value = localStorage.getItem('estudio_codigo') || '';
+  $('sendName').value = model.name;
+  $('sendStatus').textContent = '';
+  $('send').showModal();
+}));
+function preview() {
+  const c = document.createElement('canvas'), k = Math.min(1, 640 / Math.max(glc.width, glc.height));
+  c.width = Math.round(glc.width * k); c.height = Math.round(glc.height * k);
+  const x = c.getContext('2d');
+  x.fillStyle = '#14121f'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(glc, 0, 0, c.width, c.height);
+  return c.toDataURL().split(',')[1];
+}
+$('sendGo').onclick = async () => {
+  const status = t => ($('sendStatus').textContent = t), code = $('sendCode').value.trim();
+  if (!code) return status('Cole o código que o /artista mostrou.');
+  $('sendGo').disabled = true;
+  try {
+    const item = tab === 'cape' ? { tipo: 'capa', capa: cape.toDataURL().split(',')[1] } : { tipo: 'modelo', pecas: C.yinPieces(model) };
+    status('Enviando...');
+    const body = JSON.stringify({ ...item, codigo: code, nome: $('sendName').value, previa: preview() });
+    // texto simples: o navegador envia sem consulta previa
+    const reply = await (await fetch(SEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body })).json();
+    if (reply.erro) return status(reply.erro);
+    if (!reply.ok) return status('O servidor não aceitou o envio.');
+    localStorage.setItem('estudio_codigo', code);
+    status(reply.ok);
+  } catch (e) {
+    status(e instanceof TypeError || e instanceof SyntaxError ? 'Sem resposta do servidor. Confira a internet e tente de novo.' : e.message);
+  } finally {
+    $('sendGo').disabled = false;
+  }
+};
 $('expYin').onclick = () => download(C.slug(model.name) + '_yin.png', toBytes(cape.toDataURL()), 'image/png');
 $('expVan').onclick = () => download(C.slug(model.name) + '_optifine.png', toBytes(vanillaCape(+$('hd').value).toDataURL()), 'image/png');
 

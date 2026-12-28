@@ -503,6 +503,55 @@
     return m;
   }
 
-  const api = { FRAMES, effect, hasFx, atlasStrip, scale, voxelize, fromBbmodel, FACES, PARTS, SHADE, TEMPLATES, CATEGORIES, PRIMITIVES, corners, rotate, world, to, hex, cube, mirror, syncFaces, faceSize, newFace, pack, bbmodel, bedrock, animation, javaModel, obj, zip, slug, serialize, parse };
+  // envio ao Yin Client: cada face vira quadrados de uma cor, ja no espaco do modelo do jogo
+  // (y para baixo a partir do pescoco, direita em -X). So cabeca e tronco acompanham o desenho do client.
+  const LIMIT = 4000;
+  function yinPieces(m) {
+    const cubes = m.cubes.filter(c => !c.hidden);
+    if (!cubes.length) throw new Error('Não há camadas visíveis para enviar.');
+    if (cubes.length > 200) throw new Error('São no máximo 200 peças.');
+    if (cubes.some(c => c.part !== 'head' && c.part !== 'body')) throw new Error('O Yin Client só aceita peças presas na cabeça ou no tronco.');
+    const r = v => Math.round(v * 1000) / 1000, game = p => [r(-p[0]), r(24 - p[1]), r(p[2])];
+    let total = 0;
+    const pieces = cubes.map(c => {
+      const q = [];
+      for (const f of FACES) {
+        const { w, h, d } = c.faces[f], pts = corners(c.from, to(c), f).map(p => rotate(p, c.rot, c.pivot));
+        const at = (u, v) => pts[0].map((_, i) => (pts[0][i] * (1 - u) + pts[1][i] * u) * (1 - v) + (pts[3][i] * (1 - u) + pts[2][i] * u) * v);
+        const color = (x, y) => {
+          const i = (y * w + x) * 4;
+          if (d[i + 3] < 8) return 0;
+          return (d[i + 3] << 24 | Math.round(d[i] * SHADE[f]) << 16 | Math.round(d[i + 1] * SHADE[f]) << 8 | Math.round(d[i + 2] * SHADE[f]));
+        };
+        // linhas iguais e vizinhas da mesma cor viram um quadrado so
+        let open = new Map();
+        const close = b => q.push([b.argb, ...[at(b.x0 / w, b.y0 / h), at(b.x1 / w, b.y0 / h), at(b.x1 / w, b.y1 / h), at(b.x0 / w, b.y1 / h)].flatMap(game)]);
+        for (let y = 0; y < h; y++) {
+          const next = new Map();
+          for (let x = 0; x < w;) {
+            const argb = color(x, y);
+            let end = x + 1;
+            while (end < w && color(end, y) === argb) end++;
+            if (argb) {
+              const key = x + ',' + end + ',' + argb, box = open.get(key) || { argb, x0: x, x1: end, y0: y };
+              box.y1 = y + 1;
+              open.delete(key);
+              next.set(key, box);
+            }
+            x = end;
+          }
+          open.forEach(close);
+          open = next;
+        }
+        open.forEach(close);
+      }
+      total += q.length;
+      return { parte: c.part, anim: c.anim.type, v: c.anim.speed, a: c.anim.amp, f: c.anim.phase || 0, lado: side(c), pivo: game(c.pivot), q };
+    });
+    if (total > LIMIT) throw new Error(`Detalhe demais para o jogo (${total} quadrados, máximo ${LIMIT}). Diminua a resolução da pintura.`);
+    return pieces;
+  }
+
+  const api = { yinPieces, FRAMES, effect, hasFx, atlasStrip, scale, voxelize, fromBbmodel, FACES, PARTS, SHADE, TEMPLATES, CATEGORIES, PRIMITIVES, corners, rotate, world, to, hex, cube, mirror, syncFaces, faceSize, newFace, pack, bbmodel, bedrock, animation, javaModel, obj, zip, slug, serialize, parse };
   if (typeof module !== 'undefined') module.exports = api; else G.Core = api;
 })(this);

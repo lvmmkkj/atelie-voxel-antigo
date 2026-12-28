@@ -232,10 +232,12 @@
       <button data-exp="java">Java (cabeça)<small>Modelo de item para resource pack</small></button>
       <button data-exp="obj">OBJ<small>Para outros programas 3D</small></button>
       <button data-exp="png">Só a textura<small>PNG</small></button>
+      <button class="send">Enviar ao Yin Client<small>Para artistas: vai para a avaliação do Diretor de Arte</small></button>
     </div>
     <div class="menu cape hide">
       <button id="expYin">Capa para Yin Client<small>PNG 160×256. No jogo: Cosméticos → Capas → Escolher imagem</small></button>
       <button id="expVan">Capa OptiFine / vanilla<small>Resolução escolhida abaixo</small></button>
+      <button class="send">Enviar ao Yin Client<small>Para artistas: vai para a avaliação do Diretor de Arte</small></button>
       <button id="expAnim">Capa animada<small>Quadros empilhados, para mods que aceitam (ex.: MinecraftCapes)</small></button>
       <label>Resolução OptiFine<select id="hd"><option value="1">64×32</option><option value="2">128×64</option><option value="4">256×128</option><option value="8" selected>512×256</option></select></label>
     </div>
@@ -374,6 +376,14 @@
   <div class="start" id="start"></div>
   <p class="dim">No 3D: arraste o fundo para girar, roda do mouse para aproximar, Ctrl+Z desfaz.</p><br>
   <form method="dialog"><button>Continuar de onde parei</button></form>
+</dialog>
+<dialog id="send" aria-label="Enviar ao Yin Client">
+  <h2>Enviar ao Yin Client</h2>
+  <p class="dim">Só para quem tem o cargo de Designer do Yin Client. No Discord, use <b>/artista</b> e cole o código aqui.</p>
+  <label>Código<input id="sendCode" type="password" autocomplete="off"></label>
+  <label>Nome do cosmético<input id="sendName" maxlength="32"></label>
+  <p id="sendStatus" class="dim" role="status"></p>
+  <div class="row"><button id="sendGo" class="primary">Enviar para avaliação</button><form method="dialog"><button>Fechar</button></form></div>
 </dialog>
 <input type="file" id="file" class="hide">
 <script src="core.js"></script>
