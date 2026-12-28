@@ -959,3 +959,41 @@ fillCape(false); ARTS['Yin-Yang']($('bg1').value, '#f2f3f7');
   requestAnimationFrame(frame);
   if (!localStorage.getItem('estudio_inicio')) { localStorage.setItem('estudio_inicio', '1'); $('help').showModal(); }
 })();
+
+// ---------- tutorial passo a passo: capa para o Yin Client ----------
+const TUTORIAL = [
+  ['Abra as Capas', 'Clique na aba Capas, no topo.', '#tabCape'],
+  ['Faça o fundo', 'Escolha duas cores na esquerda e clique em Degradê.', '#bgGrad'],
+  ['Coloque um desenho', 'Clique num desenho pronto, como Galáxia. Não gostou? Ctrl+Z.', '#arts'],
+  ['Escolha a cor do texto', 'Na direita, clique na cor do seu texto.', '#swatches'],
+  ['Escreva seu nick', 'Digite no campo, ajuste Tamanho e Altura e clique em Escrever.', '#txtAdd'],
+  ['Abra o Exportar', 'Clique em Exportar, no canto de cima.', '#exportMenu summary'],
+  ['Baixe a capa', 'Clique em Capa para Yin Client. O PNG vai para os Downloads.', '#expYin'],
+  ['Use no jogo', 'No Yin Client: Cosméticos → Capas → Escolher imagem e selecione o PNG.', null],
+];
+let tutStep = -1;
+function tutorial(i) {
+  all('.guide').forEach(e => e.classList.remove('guide'));
+  tutStep = i < TUTORIAL.length ? i : -1;
+  $('tutorial').classList.toggle('hide', tutStep < 0);
+  if (tutStep < 0) return;
+  const [title, text, selector] = TUTORIAL[i];
+  if (i > 0 && tab !== 'cape') setTab('cape');
+  $('exportMenu').open = i === 6;
+  $('tutTitle').textContent = title; $('tutText').textContent = text; $('tutCount').textContent = `${i + 1} de ${TUTORIAL.length}`;
+  $('tutPrev').disabled = i === 0;
+  $('tutNext').textContent = i === TUTORIAL.length - 1 ? 'Concluir' : 'Próximo';
+  if (selector) { const el = document.querySelector(selector); el.classList.add('guide'); el.scrollIntoView({ block: 'nearest' }); }
+}
+const tutStart = () => { $('help').close(); tutorial(0); };
+$('tutBtn').onclick = $('tutStart').onclick = tutStart;
+$('tutNext').onclick = () => tutorial(tutStep + 1);
+$('tutPrev').onclick = () => tutorial(tutStep - 1);
+$('tutExit').onclick = () => tutorial(TUTORIAL.length);
+// fazer a acao pedida tambem avanca (arts e cores ficam para o botao, para dar tempo de testar)
+addEventListener('click', e => {
+  const selector = TUTORIAL[tutStep]?.[2];
+  if (selector && !['#arts', '#swatches'].includes(selector) && e.target.closest(selector)) setTimeout(() => tutorial(tutStep + 1));
+});
+// o menu Exportar fecha ao clicar fora: cliques no tutorial nao contam
+$('tutorial').onpointerdown = e => e.stopPropagation();

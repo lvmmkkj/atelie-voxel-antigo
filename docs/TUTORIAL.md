@@ -2,6 +2,8 @@
 
 5 passos, uns 2 minutos. Você precisa do [Ateliê Voxel](https://github.com/lvmmkkj/atelie-voxel/releases/latest/download/Instalador-Atelie-Voxel.exe) instalado.
 
+Prefere aprender dentro do programa? Clique em **Tutorial**, no topo: ele destaca cada botão, um passo por vez.
+
 ## 1. Abra as Capas
 Na tela inicial, escolha **Capas** (ou clique na aba **Capas**, no topo).
 

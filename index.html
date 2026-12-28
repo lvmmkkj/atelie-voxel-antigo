@@ -210,6 +210,29 @@
   #list .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #list .piece { padding: 3px 8px 3px 30px; cursor: pointer; color: var(--dim); border-radius: 5px; }
   #list .piece.on { color: var(--text); background: var(--accent-soft); }
+  /* visual de editor, no estilo do Blockbench */
+  :root { --bg: #1c2026; --panel: #282c34; --raise: #30353f; --line: #181a1f; --text: #cacad4; --dim: #848891; --accent: #3e90ff; --accent-soft: #3e90ff2e; --ui: "Segoe UI Variable Text", "Segoe UI", "Inter", sans-serif; --title: var(--ui); }
+  button, select, input, .glass, .menu, .seg, .entry, p.card, dialog, #msg, #sceneMenu summary, #exportMenu summary, #gallery button, .start button, #list .layer, #list .piece, #cats button, #scenes canvas, #swatches button, canvas.pix, .logo i, #hint { border-radius: 2px; }
+  button:hover { background: #3a404c; border-color: var(--line); }
+  button.on:hover, .primary:hover { background: #5aa1ff; }
+  header { height: 40px; background: var(--bg); }
+  header button, #exportMenu summary { padding-block: 4px; }
+  .side { top: 40px; background: var(--panel); }
+  #left, #right { border-color: var(--line); }
+  #view { top: 40px; background: #21252b; }
+  #tools { top: 50px; max-height: calc(100vh - 118px); }
+  #showbar { top: 48px; }
+  h2 { font-size: 13px; }
+  h3 { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--text); }
+  .card { border-bottom: 1px solid var(--line); }
+  .card h3 { margin-inline: -14px; padding: 4px 14px; background: var(--bg); }
+  .tabs { padding: 0; background: var(--bg); }
+  .tabs button.on { background: var(--panel); border-bottom-color: var(--accent); }
+  #cats button.on, #viewbar button.on, #showbar > button.on { color: #fff; }
+  #tutorial { position: fixed; z-index: 8; left: 50%; bottom: 64px; transform: translateX(-50%); width: min(420px, 90vw); background: var(--panel); border: 1px solid var(--accent); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 30px #000a; }
+  #tutorial b { color: #fff; }
+  #tutorial .row button:first-of-type { margin-left: auto; }
+  .guide { outline: 2px solid #ffd166 !important; outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -221,7 +244,8 @@
   <input id="name" value="Meu Cosmetico" aria-label="Nome do projeto" style="width:150px">
   <div class="group"><button id="newBtn"><svg class="i"><use href="#i-new"/></svg><span>Novo</span></button><button id="openBtn"><svg class="i"><use href="#i-open"/></svg><span>Abrir</span></button><button id="saveBtn"><svg class="i"><use href="#i-save"/></svg><span>Salvar</span></button></div>
   <div class="group"><button id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg class="i"><use href="#i-undo"/></svg></button><button id="redo" title="Refazer (Ctrl+Y)" aria-label="Refazer"><svg class="i"><use href="#i-redo"/></svg></button></div>
-  <button id="manualBtn" class="push" title="Central de ajuda (F1)"><svg class="i"><use href="#i-help"/></svg><span>Ajuda</span></button>
+  <button id="tutBtn" class="push" title="Tutorial passo a passo"><svg class="i"><use href="#i-bulb"/></svg><span>Tutorial</span></button>
+  <button id="manualBtn" title="Central de ajuda (F1)"><svg class="i"><use href="#i-help"/></svg><span>Ajuda</span></button>
   <button id="helpBtn" title="Tela inicial e ajuda"><svg class="i"><use href="#i-home"/></svg><span>Início</span></button>
   <details id="exportMenu">
     <summary class="primary"><svg class="i"><use href="#i-export"/></svg><span>Exportar</span></summary>
@@ -365,6 +389,11 @@
   </div>
 </div>
 <div id="msg" role="status"></div>
+<section id="tutorial" class="hide" aria-live="polite">
+  <div class="row"><b id="tutTitle" style="flex:1"></b><span id="tutCount" class="dim"></span></div>
+  <p id="tutText"></p>
+  <div class="row"><button id="tutExit">Sair</button><button id="tutPrev">Voltar</button><button id="tutNext" class="primary">Próximo</button></div>
+</section>
 <dialog id="manual" aria-label="Central de ajuda">
   <div class="row"><h2 style="flex:1">Central de ajuda</h2><form method="dialog"><button>Fechar</button></form></div>
   <input id="search" type="search" placeholder="Buscar uma função..." aria-label="Buscar na ajuda">
@@ -375,7 +404,7 @@
   <p class="dim">Escolha um tipo. Depois: clique num modelo, ajuste, pinte e exporte.</p>
   <div class="start" id="start"></div>
   <p class="dim">No 3D: arraste o fundo para girar, roda do mouse para aproximar, Ctrl+Z desfaz.</p><br>
-  <form method="dialog"><button>Continuar de onde parei</button></form>
+  <form method="dialog"><button id="tutStart" type="button" class="primary">Aprender passo a passo</button> <button>Continuar de onde parei</button></form>
 </dialog>
 <dialog id="send" aria-label="Enviar ao Yin Client">
   <h2>Enviar ao Yin Client</h2>
