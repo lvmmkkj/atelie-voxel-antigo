@@ -153,7 +153,7 @@
   #tools button { min-width: 40px; width: 40px; height: 40px; padding: 0; background: transparent; border-color: transparent; position: relative; }
   #tools button:hover { background: var(--raise); } #tools button.on { background: var(--accent); }
   #tools button svg.i { width: 18px; height: 18px; }
-  #tools button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #tools button { width: 62px; height: auto; min-height: 46px; padding: 6px 2px; gap: 3px; font-size: 10px; }
   .dock { left: 340px; right: 300px; }
   #viewbar button { background: transparent; border-color: transparent; padding: 6px 8px; } #viewbar button:hover { background: var(--raise); }
   #viewbar button.on { background: var(--accent-soft); color: #c7c9ff; }
@@ -282,6 +282,15 @@
   #status { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 22px; display: flex; justify-content: space-between; align-items: center; padding: 0 10px; background: var(--bg); color: var(--dim); font-size: 11px; }
   #status #hint { margin: 0; padding: 0; visibility: visible; white-space: nowrap; }
   @media (max-width: 1100px) { #view { inset: 70px 250px 22px 326px; } .dock { left: 326px; } #name { width: 90px !important; } header .tabs button { padding: 0 7px; } header .tabs svg, #tutBtn span, #tabModel svg, #tabCape svg { display: none; } }
+  /* nomes nas ferramentas e barra de passos */
+  #tools { width: 66px; overflow-y: auto; }
+  #tools button { width: 61px; min-width: 61px; height: auto; min-height: 42px; padding: 4px 1px; gap: 2px; font-size: 10px; }
+  #view { left: 406px; } .dock { left: 406px; }
+  #steps { display: flex; gap: 2px; padding: 4px; }
+  #steps button { padding: 5px 11px; background: transparent; border-color: transparent; color: var(--dim); }
+  #steps button b { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--line); color: var(--text); font-size: 10px; }
+  #steps button.on { background: var(--accent-soft); color: var(--text); } #steps button.on b { background: var(--accent); color: #fff; }
+  @media (max-width: 1100px) { #view { left: 356px; } .dock { left: 356px; } #steps button { padding: 5px 6px; } }
 </style>
 </head>
 <body>
@@ -355,7 +364,7 @@
 
 <aside id="right" class="side glass" data-pane="adjust">
   <div class="scroll">
-    <p class="card dim noSel model">Escolha um modelo à esquerda ou clique numa peça no boneco.</p>
+    <p class="card dim noSel model"><b>Comece por aqui:</b> clique num modelo à esquerda. Para mudar algo que já está no boneco, clique na peça.</p>
     <div id="props" class="model hide">
       <div class="card p-scope"><label>Mudanças valem para<select id="scope"><option value="one">Só esta peça</option><option value="group" selected>O conjunto inteiro dela</option><option value="all">Tudo</option></select></label></div>
       <div class="card p-adjust">
@@ -431,6 +440,7 @@
 </div>
 
 <div class="dock">
+  <nav class="glass model" id="steps" aria-label="Passos"><button data-step="1" title="Escolha um modelo pronto à esquerda"><b>1</b>Escolher</button><button data-step="2" title="Tamanho e posição"><b>2</b>Ajustar</button><button data-step="3" title="Cores e textura"><b>3</b>Pintar</button><button data-step="4" title="Baixar o cosmético"><b>4</b>Exportar</button></nav>
   <div class="glass" id="viewbar">
     <button data-view="0">Frente</button><button data-view="3.14159">Costas</button><button data-view="1.5708">Lado</button>
     <button id="animBtn" class="on"><svg class="i"><use href="#i-play"/></svg><span>Animar</span></button><button id="walkBtn"><svg class="i"><use href="#i-walk"/></svg><span>Andar</span></button><button id="skinBtn"><svg class="i"><use href="#i-user"/></svg><span>Skin</span></button><button id="shotBtn"><svg class="i"><use href="#i-camera"/></svg><span>Foto</span></button>

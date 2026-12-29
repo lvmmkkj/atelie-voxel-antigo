@@ -6,7 +6,13 @@
   const SHADE = { north: 0.85, south: 0.85, east: 0.7, west: 0.7, up: 1, down: 0.55 };
 
   // cantos em ordem: cima-esq, cima-dir, baixo-dir, baixo-esq (vistos de fora)
-  function corners(a, b, f) {
+  // top = [escala x, escala z, desvio x, desvio z] da face de cima (desvio em fracao do tamanho): faz cone, cupula, ponta
+  const taper = (a, b, top) => p => {
+    if (!top || p[1] !== b[1]) return p;
+    const at = (i, s, o) => (a[i] + b[i]) / 2 + (p[i] - (a[i] + b[i]) / 2) * s + o * (b[i] - a[i]);
+    return [at(0, top[0], top[2]), p[1], at(2, top[1], top[3])];
+  };
+  function corners(a, b, f, top) {
     const [x0, y0, z0] = a, [x1, y1, z1] = b;
     return {
       north: [[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]],
@@ -15,7 +21,7 @@
       west: [[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]],
       up: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]],
       down: [[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]],
-    }[f];
+    }[f].map(taper(a, b, top));
   }
 
   function rotate(p, r, o) {
@@ -70,12 +76,25 @@
     return face;
   }
 
+  // textura pintada (pelo, tecido, veludo, metal): ruido fixo, para sair igual toda vez
+  function textura(face, kind, seed) {
+    const { w, h, d } = face;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, r = Math.abs(Math.sin((x + 1) * 12.9898 + (y + 1) * 78.233 + seed * 37.719) * 43758.5453) % 1 - 0.5;
+      const k = kind === 'pelo' ? 1 + r * 0.2 : kind === 'tecido' ? 1 + r * 0.08 + ((x + y) % 2 ? -0.05 : 0.04) :
+        kind === 'veludo' ? 1.1 - 0.2 * (h > 1 ? y / (h - 1) : 0.5) + r * 0.07 : 1 + r * 0.06;
+      const brilho = kind === 'metal' ? 0.5 * Math.max(0, Math.cos(((x + 0.5) / w - (y + 0.5) / h * 0.4) * 5 + seed)) ** 6 : 0;
+      for (let n = 0; n < 3; n++) d[i + n] = d[i + n] * k + (255 - d[i + n] * k) * brilho;
+    }
+    return face;
+  }
+
   // garante que cada face tem pixels do tamanho certo; redimensionar preserva a pintura
   function syncFaces(c, res) {
     c.faces = c.faces || {};
     for (const f of FACES) {
       const [w, h] = faceSize(c, f, res), old = c.faces[f];
-      if (!old) c.faces[f] = c.shade ? shaded(w, h, c.color, f) : newFace(w, h, c.color);
+      if (!old) c.faces[f] = c.tex ? textura(newFace(w, h, c.color), c.tex, FACES.indexOf(f) + c.from[0]) : c.shade ? shaded(w, h, c.color, f) : newFace(w, h, c.color);
       else if (old.w !== w || old.h !== h) {
         const d = new Uint8ClampedArray(w * h * 4);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -102,6 +121,7 @@
     const m = JSON.parse(JSON.stringify({ ...c, faces: undefined }));
     m.from[0] = -(c.from[0] + c.size[0]);
     m.pivot[0] = -c.pivot[0];
+    if (m.top) m.top[2] = -m.top[2];
     m.rot = [c.rot[0], -c.rot[1], -c.rot[2]];
     m.part = c.part.replace(/^(right|left)/, s => (s === 'right' ? 'left' : 'right'));
     m.id = cube().id;
@@ -401,7 +421,76 @@
 
   for (const [name, make] of Object.entries(TEMPLATES)) TEMPLATES[name] = () => make().map(c => Object.assign(c, { shade: true }));
 
+  // ---------- HD: superficies lisas, como os cosmeticos do Yin Client ----------
+  // parede redonda entre dois raios (cilindro, cone ou aro inclinado), um trapezio por lado
+  const tube = (name, part, y, r0, r1, h, color, sides = 16, extra, x = 0, lean = 0) => Array.from({ length: sides }, (_, i) => {
+    const k = 2 * Math.tan(Math.PI / sides), w = r0 * k, t = 0.3;
+    const a = i * 2 * Math.PI / sides; // x = centro da base; lean = quanto o topo anda em X
+    return B(`${name} ${i + 1}`, part, [x - w / 2, y, -r0 - t / 2], [w, h, t], color,
+      { rot: [0, i * 360 / sides, 0], pivot: [x, y, 0], top: [Math.max(0.02, r1 / r0), 1, lean * Math.cos(a) / w, (r0 - r1 + lean * Math.sin(a)) / t], ...extra });
+  });
+  const cupula = (name, part, y, r, h, color, rows = 4, sides = 16) => Array.from({ length: rows }, (_, i) => {
+    const a = i / rows * Math.PI / 2, b = (i + 1) / rows * Math.PI / 2;
+    return tube(`${name} ${i + 1}`, part, y + h * Math.sin(a), r * Math.cos(a), r * Math.cos(b), h * (Math.sin(b) - Math.sin(a)), color, sides);
+  }).flat();
+  // ponta de cristal: nasce em (x, y, z) e aponta no angulo (0 = para cima, 90 = +X)
+  const ponta = (name, part, x, y, z, angle, len, w, color, extra) =>
+    B(name, part, [x - w / 2, y, z - w / 4], [w, len, w / 2], color, { rot: [0, 0, -angle], pivot: [x, y, z], top: [0.02, 0.02, 0, 0], ...extra });
+
+  // joia facetada: duas piramides de base colada, centro em (x, y, z)
+  const gema = (name, x, y, z, r, color, extra) => [
+    B(`${name} baixo`, 'head', [x - r / 8, y - r, z - r / 8], [r / 4, r, r / 4], color, { top: [8, 8, 0, 0], ...extra }),
+    B(`${name} cima`, 'head', [x - r, y, z - r], [r * 2, r, r * 2], color, { top: [0.12, 0.12, 0, 0], ...extra })];
+
+  Object.assign(TEMPLATES, {
+    // barra fofa, corpo que dobra para o lado e pompom pendurado na ponta
+    'Gorro de Natal HD': () => {
+      const red = '#d62f3f', fur = '#f4f6ff';
+      const aro = (name, y, r0, r1, h, color, x, lean, sides = 16) => tube(name, 'head', y, r0, r1, h, color, sides, undefined, x, lean);
+      return [...aro('barra baixo', 30.8, 5.3, 6, 0.8, '#e8ecf6'), ...aro('barra cima', 31.6, 6, 5.3, 1, fur),
+        ...aro('gorro', 32.6, 5.3, 4, 2.6, red, 0, 0.6), ...aro('meio', 35.2, 4, 2.4, 2.2, red, 0.6, 1.8), ...aro('dobra', 37.4, 2.4, 1.3, 1.2, red, 2.4, 2.4),
+        ...aro('cauda', 35.2, 0.8, 1.3, 3.4, '#b82836', 6.8, -2, 10),
+        ...aro('pompom baixo', 32.8, 0.5, 1.6, 1.2, '#e8ecf6', 6.8, 0, 10), ...aro('pompom cima', 34, 1.6, 0.5, 1.2, fur, 6.8, 0, 10)];
+    },
+    'Chapéu de mago HD': () => {
+      const roxo = '#3b2d86', ouro = '#f5c84c';
+      const aro = (name, y, r0, r1, h, color, x, lean) => tube(name, 'head', y, r0, r1, h, color, 16, undefined, x, lean);
+      return [...aro('aba borda', 31, 8.2, 8.6, 0.4, '#241c55'), ...aro('aba', 31.4, 8.6, 4.6, 0.9, '#2f2470'),
+        ...aro('fita', 32.3, 4.7, 4.3, 1.5, ouro), ...aro('cone', 33.8, 4.3, 2.7, 3.6, roxo, 0, 0.3),
+        ...aro('meio', 37.4, 2.7, 1.4, 3, roxo, 0.3, 1.1), ...aro('curva', 40.4, 1.4, 0.7, 1.8, roxo, 1.4, 2),
+        ...aro('ponta', 40.6, 0.1, 0.7, 1.6, '#4a3aa0', 5.2, -1.8),
+        ...gema('fivela', 0, 33, -4.6, 0.8, '#7ce7ff'),
+        ...[[-25, 35.4, 3.9], [40, 36.6, 3.4], [150, 35, 4.2], [-110, 37.8, 2.8]].flatMap(([deg, y, r], i) =>
+          gema(`estrela ${i + 1}`, 0, y, -r, 0.55, ouro, { rot: [0, deg, 0], pivot: [0, y, 0], fx: { type: 'shine', speed: 1 } }))];
+    },
+    'Cartola HD': () => [...tube('aba borda', 'head', 31.8, 6.6, 7, 0.5, '#101116'), ...tube('aba', 'head', 32.3, 7, 4.2, 0.3, '#1d1f27'),
+      ...tube('fita', 'head', 32.6, 4.25, 4.2, 1.6, '#c8474f'), ...tube('copa', 'head', 34.2, 4.2, 4.6, 5, '#1d1f27'),
+      ...tube('quina', 'head', 39.2, 4.6, 4.2, 0.4, '#343746'), ...tube('tampo', 'head', 39.6, 4.2, 0.1, 0.1, '#262833'),
+      B('fivela', 'head', [-1, 32.7, -4.65], [2, 1.4, 0.3], '#f5c84c', { fx: { type: 'shine', speed: 1 } }), B('furo', 'head', [-0.5, 33, -4.75], [1, 0.8, 0.2], '#8a2a32')],
+    'Coroa HD': () => [...tube('base', 'head', 31.2, 4.7, 4.9, 0.5, '#c9962e'), ...tube('aro', 'head', 31.7, 4.6, 4.7, 1.5, '#f5c84c'), ...tube('friso', 'head', 33.2, 5, 4.8, 0.4, '#ffe07a'),
+      ...around(8, (i, a, deg) => {
+        const alta = i % 2 === 0, h = alta ? 3 : 1.9, turn = { rot: [0, deg, 0], pivot: [0, 33, 0] };
+        return [ponta(`ponta ${i + 1}`, 'head', 0, 33.5, -4.8, 0, h, 2.6, '#f5c84c', turn),
+          ...gema(`perola ${i + 1}`, 0, 33.5 + h, -4.8, 0.45, '#fff6d6', turn),
+          ...gema(`joia ${i + 1}`, 0, 32.45, -4.9, alta ? 0.65 : 0.45, alta ? '#e0455a' : '#4c8df0', { ...turn, fx: { type: 'shine', speed: 1 } })];
+      }).flat()],
+    'Asas de cristal HD': () => pair([[28, 12, 2.4, '#eaf7ff'], [50, 17, 3.2, '#bfe3ff'], [72, 18, 3.4, '#eaf7ff'], [94, 14, 3, '#bfe3ff'], [116, 11, 2.6, '#eaf7ff'], [140, 8, 2.2, '#bfe3ff']].flatMap(([ang, len, w, color], i) => {
+      const extra = { anim: { ...flap, phase: i * 10 }, fx: { type: 'shine', speed: 1 } };
+      const rad = ang * Math.PI / 180, x = 1.5 + Math.sin(rad) * 2.5, y = 20 + Math.cos(rad) * 2.5, z = 3 + i * 0.12;
+      return [ponta(`cristal ${i + 1}`, 'body', x, y, z, ang, len, w, color, extra),
+        ponta(`raiz ${i + 1}`, 'body', x, y, z, ang + 180, 2.5, w, '#6fa8e0', extra),
+        ponta(`veio ${i + 1}`, 'body', x, y, z + w / 4, ang + 9, len * 0.55, w * 0.6, '#8fc8f5', extra)];
+    }).concat(gema('nucleo', 1.2, 20, 3.6, 1.3, '#7ce7ff', { part: 'body', fx: { type: 'glow', speed: 1 } }))),
+    'Auréola HD': () => {
+      const fx = { anim: float(0.6, 8), fx: { type: 'glow', speed: 1 } };
+      const aro = (name, y, r0, r1, color) => tube(name, 'head', y, r0, r1, 0.45, color, 24, fx);
+      return [...aro('fora baixo', 34.1, 5.5, 5.9, '#e9b52c'), ...aro('fora cima', 34.55, 5.9, 5.5, '#ffe680'),
+        ...aro('dentro cima', 34.55, 4.7, 5.5, '#fff6c2'), ...aro('dentro baixo', 34.1, 5.5, 4.7, '#f5c84c')];
+    },
+  });
+
   const CATEGORIES = {
+    'HD': ['Gorro de Natal HD', 'Chapéu de mago HD', 'Cartola HD', 'Coroa HD', 'Asas de cristal HD', 'Auréola HD'],
     'Realistas': ['Bandana curva', 'Bandana de booster', 'Gorro de lã', 'Chapéu cowboy', 'Boné curvo', 'Capa ondulada', 'Capa de booster'],
     'Animados': ['Auréola arco-íris', 'Asas de energia', 'Coração pulsante', 'Cristais orbitais'],
     'Chapéus e cabeça': ['Cartola', 'Gorro de Natal', 'Chapéu de palha', 'Tiara de princesa', 'Boné', 'Chapéu de mago', 'Capacete viking', 'Coroa', 'Auréola', 'Orelhas de gato', 'Chifres', 'Bandana', 'Fones de ouvido'],
@@ -421,6 +510,22 @@
     'Escada': () => Array.from({ length: 5 }, (_, i) => B(`degrau ${i + 1}`, 'body', [-4 + i * 2, 14 + i * 2, 3], [2, 2, 2], '#8b7bff')),
     'Esfera': () => [[2, 0], [4, 1], [4, 2], [4, 3], [2, 4]].map(([r, y], i) => B(`esfera ${i + 1}`, 'head', [-r / 2 - (i % 4 ? 1 : 0), 34 + y, -r / 2 - (i % 4 ? 1 : 0)], [r + (i % 4 ? 2 : 0), 1, r + (i % 4 ? 2 : 0)], '#8b7bff')),
   };
+
+  // material de cada peca HD, pela cor
+  const MATERIAL = { pelo: ['#f4f6ff', '#e8ecf6', '#ffffff'], veludo: ['#d62f3f', '#b82836', '#3b2d86', '#2f2470', '#4a3aa0', '#241c55'],
+    tecido: ['#c8474f', '#1d1f27', '#101116', '#262833', '#343746'], metal: ['#f5c84c', '#ffe07a', '#c9962e'] };
+  for (const name of ['Gorro de Natal HD', 'Chapéu de mago HD', 'Cartola HD', 'Coroa HD']) {
+    const make = TEMPLATES[name];
+    TEMPLATES[name] = () => make().map(c => Object.assign(c, { tex: Object.keys(MATERIAL).find(k => MATERIAL[k].includes(c.color)) }));
+  }
+
+  Object.assign(PRIMITIVES, {
+    'Cilindro HD': () => tube('cilindro', 'head', 32, 4, 4, 4, '#8b7bff'),
+    'Cone HD': () => tube('cone', 'head', 32, 4, 0.1, 6, '#8b7bff'),
+    'Cúpula HD': () => cupula('cupula', 'head', 32, 4.5, 4, '#8b7bff'),
+    'Cristal HD': () => [ponta('cristal', 'body', 0, 18, 3, 0, 8, 3, '#bfe3ff'), ponta('base', 'body', 0, 18, 3, 180, 3, 3, '#8fbfe6')],
+  });
+
 
   // aumenta/diminui um conjunto de pecas em torno do centro dele
   function scale(cubes, k) {
@@ -635,7 +740,7 @@
       out.push('o ' + slug(c.name) + '_' + v);
       for (const f of FACES) {
         const [x, y, w, h] = atlas.uv[c.id][f];
-        corners(c.from, to(c), f).forEach(p => out.push('v ' + rotate(p, c.rot, c.pivot).map(k => n(k / 16)).join(' ')));
+        corners(c.from, to(c), f, c.top).forEach(p => out.push('v ' + rotate(p, c.rot, c.pivot).map(k => n(k / 16)).join(' ')));
         [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].forEach(([a, b]) => out.push(`vt ${a / atlas.W} ${1 - b / atlas.H}`));
         out.push('f ' + [4, 3, 2, 1].map(i => `${v + i}/${v + i}`).join(' '));
         v += 4;
@@ -677,6 +782,7 @@
     const vec = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
     for (const c of m.cubes) {
       if (!vec(c.from) || !vec(c.size) || !vec(c.rot) || !vec(c.pivot) || !PARTS[c.part] || !c.anim) throw new Error('Cubo inválido no projeto');
+      if (c.top && !(Array.isArray(c.top) && c.top.length === 4 && c.top.every(Number.isFinite))) throw new Error('Cubo inválido no projeto');
       for (const f of Object.values(c.faces || {})) f.d = Uint8ClampedArray.from(atob(f.d), ch => ch.charCodeAt(0));
       syncFaces(c, m.res);
     }
@@ -696,7 +802,7 @@
     const pieces = cubes.map(c => {
       const q = [];
       for (const f of FACES) {
-        const { w, h, d } = c.faces[f], pts = corners(c.from, to(c), f).map(p => rotate(p, c.rot, c.pivot));
+        const { w, h, d } = c.faces[f], pts = corners(c.from, to(c), f, c.top).map(p => rotate(p, c.rot, c.pivot));
         const at = (u, v) => pts[0].map((_, i) => (pts[0][i] * (1 - u) + pts[1][i] * u) * (1 - v) + (pts[3][i] * (1 - u) + pts[2][i] * u) * v);
         const color = (x, y) => {
           const i = (y * w + x) * 4;

@@ -165,7 +165,7 @@ function thumb(cubes) {
   const behind = cubes.reduce((s, q) => s + q.from[2] + q.size[2] / 2, 0) / cubes.length > 1.5;
   const view = p => C.rotate(C.rotate(p, [0, behind ? 210 : 30, 0], [0, 0, 0]), [-22, 0, 0], [0, 0, 0]);
   const faces = cubes.flatMap(q => C.FACES.map(f => {
-    const pts = C.corners(q.from, C.to(q), f).map(p => view(C.rotate(p, q.rot, q.pivot)));
+    const pts = C.corners(q.from, C.to(q), f, q.top).map(p => view(C.rotate(p, q.rot, q.pivot)));
     return { pts, z: pts.reduce((s, p) => s + p[2], 0), color: `rgb(${tone(q, f).map(v => v * C.SHADE[f]).join()})` };
   })).sort((a, b) => b.z - a.z);
   const xs = faces.flatMap(f => f.pts.map(p => -p[0])), ys = faces.flatMap(f => f.pts.map(p => p[1]));
@@ -180,7 +180,7 @@ function thumb(cubes) {
 }
 const button = (label, onclick, ...children) => { const b = document.createElement('button'); b.append(...children, label); b.onclick = onclick; return b; };
 function addNamed(name, make) { add(make(), name); say(`${name} adicionado. Use Mover (M) para ajustar.`); }
-const ICONS = { 'Realistas': 'spark', 'Animados': 'spark', 'Chapéus e cabeça': 'hat', 'Rosto': 'glasses', 'Escudos': 'shield', 'Asas': 'wing', 'Costas e corpo': 'bag', 'Auras e pets': 'orbit', 'Formas': 'cube', 'Meus': 'save' };
+const ICONS = { 'HD': 'spark', 'Realistas': 'spark', 'Animados': 'spark', 'Chapéus e cabeça': 'hat', 'Rosto': 'glasses', 'Escudos': 'shield', 'Asas': 'wing', 'Costas e corpo': 'bag', 'Auras e pets': 'orbit', 'Formas': 'cube', 'Meus': 'save' };
 const SHORT = { 'Chapéus e cabeça': 'Chapéus', 'Costas e corpo': 'Costas', 'Auras e pets': 'Auras' };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS(svg.namespaceURI, 'use');
@@ -217,7 +217,18 @@ $('start').replaceChildren(...['Chapéus e cabeça', 'Asas', 'Escudos', 'Auras e
 function setPane(p) {
   $('right').dataset.pane = p;
   all('[data-goto]').forEach(b => b.classList.toggle('on', b.dataset.goto === p));
+  markStep(p === 'paint' ? 3 : 2);
 }
+// barra de passos: mostra onde a pessoa está e leva para lá
+function markStep(n) { all('[data-step]').forEach(b => b.classList.toggle('on', +b.dataset.step === n)); }
+markStep(1);
+all('[data-step]').forEach(b => (b.onclick = () => {
+  const n = +b.dataset.step;
+  if (n === 2 || n === 3) document.querySelector(`[data-goto=${n === 2 ? 'adjust' : 'paint'}]`).click();
+  else markStep(n);
+  if (n === 1) $('gallery').querySelector('button')?.focus();
+  if (n === 4) $('exportMenu').open = true;
+}));
 all('[data-goto]').forEach(b => (b.onclick = () => { setPane(b.dataset.goto); setTool(b.dataset.goto === 'paint' ? 'pencil' : 'select'); }));
 // menus suspensos viram botoes, um por opcao
 function chips(select) {
@@ -457,6 +468,7 @@ all('[data-exp]').forEach(b => (b.onclick = () => {
     [s + '.png']: toBytes(url), [s + '.bbmodel']: C.bbmodel(m, a, url), [`bedrock/${s}.geo.json`]: C.bedrock(m, a), [`bedrock/${s}.animation.json`]: C.animation(m),
     [`java/assets/minecraft/models/item/${s}.json`]: java.json, ...javaTex('java/' + tdir), [`obj/${s}.obj`]: C.obj(m, a), [`obj/${s}.mtl`]: mtl, [`obj/${s}.png`]: toBytes(url), [s + '_projeto.json']: projectText(),
   }));
+  if (['bbmodel', 'bedrock', 'java', 'zip'].includes(kind) && m.cubes.some(c => c.top)) alert('Peças HD (cone, cúpula, ponta) saem como caixas em Blockbench, Bedrock e Java. Para manter o formato liso, use OBJ ou Enviar ao Yin Client.');
   if ((kind === 'java' || kind === 'zip') && java.warnings.length) alert('Exportado. Ajustes feitos no modelo Java:\n\n' + java.warnings.slice(0, 15).join('\n') + (java.warnings.length > 15 ? `\n... e mais ${java.warnings.length - 15}` : ''));
 }));
 
@@ -622,7 +634,7 @@ function scene(t) {
     for (const c of model.cubes) {
       if (c.hidden) continue;
       for (const f of C.FACES) {
-        const pts = C.corners(c.from, C.to(c), f).map(p => walk(C.world(c, p, t), c.part, t)), uv = rectUV(atlas.uv[c.id][f], atlas.W, atlas.H);
+        const pts = C.corners(c.from, C.to(c), f, c.top).map(p => walk(C.world(c, p, t), c.part, t)), uv = rectUV(atlas.uv[c.id][f], atlas.W, atlas.H);
         quad(cubes, pts, uv);
         picks.push({ c, f, pts });
       }
@@ -635,7 +647,7 @@ function scene(t) {
   const s = selected();
   if (s && !s.hidden && tab === 'model' && !turntable && !shooting) {
     const out = group(tex.line); Object.assign(groups[groups.length - 1], { lines: true, xray: true });
-    for (const f of C.FACES) { const p = C.corners(s.from, C.to(s), f).map(p => walk(C.world(s, p, t), s.part, t)); for (const i of [0, 1, 1, 2, 2, 3, 3, 0]) out.push(...p[i], 0, 0, 1); }
+    for (const f of C.FACES) { const p = C.corners(s.from, C.to(s), f, s.top).map(p => walk(C.world(s, p, t), s.part, t)); for (const i of [0, 1, 1, 2, 2, 3, 3, 0]) out.push(...p[i], 0, 0, 1); }
     const [x, y, z] = s.pivot;
     for (const p of [[x - 1, y, z], [x + 1, y, z], [x, y - 1, z], [x, y + 1, z], [x, y, z - 1], [x, y, z + 1]]) out.push(...p, 0, 0, 1);
   }
@@ -644,7 +656,7 @@ function scene(t) {
 
 function focus(cubes) {
   if (!cubes.length) return say('Não há peças para focar.');
-  const pts = cubes.flatMap(c => C.FACES.flatMap(f => C.corners(c.from, C.to(c), f).map(p => C.rotate(p, c.rot, c.pivot))));
+  const pts = cubes.flatMap(c => C.FACES.flatMap(f => C.corners(c.from, C.to(c), f, c.top).map(p => C.rotate(p, c.rot, c.pivot))));
   const mid = [0, 1, 2].map(i => (Math.min(...pts.map(p => p[i])) + Math.max(...pts.map(p => p[i]))) / 2);
   const radius = Math.max(...pts.map(p => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])));
   [cam.x, cam.y, cam.z] = mid;

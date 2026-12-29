@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 🧱 **Construa** | Comece de um modelo pronto ou monte cubo por cubo. Transforme um PNG em peças 3D ou importe um `.bbmodel`. |
+| 🧱 **Construa** | Comece de um modelo pronto (inclusive os HD, de superfícies lisas) ou monte cubo por cubo. Transforme um PNG em peças 3D ou importe um `.bbmodel`. |
 | 🎨 **Pinte** | Direto no modelo, com textura em até 8x. |
 | ✨ **Anime** | Bater de asas, órbitas, flutuação e efeitos de cor. |
 | 🗂️ **Organize** | Camadas para ocultar, bloquear e apagar, e uma coleção com as suas criações. |

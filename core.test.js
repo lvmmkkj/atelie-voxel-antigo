@@ -1,7 +1,7 @@
 // node core.test.js
 const assert = require('assert'), C = require('./core.js');
 assert.deepStrictEqual(Object.values(C.CATEGORIES).flat().sort(), Object.keys(C.TEMPLATES).sort());
-const model = { name: 'Teste Á', res: 2, cubes: [...Object.keys(C.TEMPLATES).filter(n => !C.CATEGORIES.Realistas.includes(n)).map(n => C.TEMPLATES[n]), ...Object.values(C.PRIMITIVES)].flatMap(f => f()) };
+const model = { name: 'Teste Á', res: 2, cubes: [...Object.keys(C.TEMPLATES).filter(n => !C.CATEGORIES.Realistas.includes(n) && !C.CATEGORIES.HD.includes(n)).map(n => C.TEMPLATES[n]), ...Object.values(C.PRIMITIVES)].flatMap(f => f()) };
 model.cubes.forEach(c => C.syncFaces(c, model.res));
 const a = C.pack(model.cubes);
 const used = new Set();
@@ -57,3 +57,18 @@ for (const n of C.CATEGORIES.Realistas) {
 
 // todo modelo pronto cabe no limite de envio ao Yin Client (200 peças), menos os realistas, que já eram maiores
 for (const n of Object.keys(C.TEMPLATES).filter(n => !C.CATEGORIES.Realistas.includes(n))) assert(C.TEMPLATES[n]().length <= 200, n + ': peças demais');
+
+// HD: cabem no client, e o topo afinado chega nele e sobrevive ao salvar
+for (const n of C.CATEGORIES.HD) {
+  const m = { name: n, res: 2, cubes: C.TEMPLATES[n]() };
+  m.cubes.forEach(c => C.syncFaces(c, m.res));
+  C.pack(m.cubes);
+  assert(C.yinPieces(m).flatMap(p => p.q.flat()).every(Number.isFinite), n);
+  assert.deepStrictEqual(C.parse(C.serialize(m)).cubes[0].top, m.cubes[0].top);
+}
+{
+  const c = C.cube({ part: 'head', from: [0, 0, 0], size: [2, 2, 2], top: [0, 0, 0, 0] });
+  C.syncFaces(c, 1);
+  const top = C.yinPieces({ cubes: [c] })[0].q.flatMap(q => [1, 4, 7, 10].map(i => q.slice(i, i + 3))).filter(p => p[1] === 22);
+  assert.strictEqual(new Set(top.map(String)).size, 1, 'topo afinado chega no envio');
+}
