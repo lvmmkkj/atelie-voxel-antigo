@@ -32,6 +32,7 @@ function defaultSkin() {
 
 const say = t => { $('msg').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => ($('msg').textContent = ''), 5000); };
 const selected = () => model.cubes.find(c => c.id === sel);
+let poseOf = () => null, renameTracks = () => {}; // preenchidos por anim.js
 
 // ---------- historico e salvamento ----------
 let undoStack = [], redoStack = [];
@@ -100,7 +101,7 @@ function drawLayers() {
     row.className = 'layer' + (key === current ? ' on' : '') + (hidden ? ' off' : '');
     row.tabIndex = 0;
     label.className = 'label'; label.textContent = name; label.title = 'Duplo clique para renomear';
-    const rename = () => { const n = prompt('Nome da camada:', name); if (n) change(() => cubes.forEach(c => (c.layer = n.slice(0, 40)))); };
+    const rename = () => { const n = prompt('Nome da camada:', name); if (n) change(() => { renameTracks(name, n.slice(0, 40)); cubes.forEach(c => (c.layer = n.slice(0, 40))); }); };
     label.ondblclick = rename;
     drag_(row, 'layer:' + key);
     drop_(row, data => data.startsWith('piece:') ? change(() => {
@@ -790,7 +791,7 @@ function scene(t) {
     for (const c of model.cubes) {
       if (c.hidden) continue;
       for (const f of C.FACES) {
-        const pts = C.corners(c.from, C.to(c), f, c.top).map(p => walk(C.world(c, p, t), c.part, t)), uv = rectUV(atlas.uv[c.id][f], atlas.W, atlas.H);
+        const pts = C.corners(c.from, C.to(c), f, c.top).map(p => walk(C.world(c, p, t, poseOf(c)), c.part, t)), uv = rectUV(atlas.uv[c.id][f], atlas.W, atlas.H);
         quad(cubes, pts, uv);
         picks.push({ c, f, pts });
       }
@@ -803,7 +804,7 @@ function scene(t) {
   const s = selected();
   if (s && !s.hidden && tab === 'model' && !turntable && !shooting) {
     const out = group(tex.line); Object.assign(groups[groups.length - 1], { lines: true, xray: true });
-    for (const f of C.FACES) { const p = C.corners(s.from, C.to(s), f, s.top).map(p => walk(C.world(s, p, t), s.part, t)); for (const i of [0, 1, 1, 2, 2, 3, 3, 0]) out.push(...p[i], 0, 0, 1); }
+    for (const f of C.FACES) { const p = C.corners(s.from, C.to(s), f, s.top).map(p => walk(C.world(s, p, t, poseOf(s)), s.part, t)); for (const i of [0, 1, 1, 2, 2, 3, 3, 0]) out.push(...p[i], 0, 0, 1); }
     const [x, y, z] = s.pivot;
     for (const p of [[x - 1, y, z], [x + 1, y, z], [x, y - 1, z], [x, y + 1, z], [x, y, z - 1], [x, y, z + 1]]) out.push(...p, 0, 0, 1);
   }

@@ -36,7 +36,7 @@
   // lado do cubo (para asas baterem espelhadas)
   const side = c => (c.from[0] + c.size[0] / 2 < 0 ? -1 : 1);
 
-  function world(c, p, t) {
+  function world(c, p, t, key) {
     let q = rotate(p, c.rot, c.pivot);
     const { type, speed, amp, phase = 0 } = c.anim, w = (t * speed + phase / 360) * Math.PI * 2;
     if (type === 'flap') q = rotate(q, [0, -side(c) * amp * (1 + Math.sin(w)) / 2, 0], c.pivot);
@@ -47,6 +47,9 @@
     if (type === 'swing') q = rotate(q, [0, 0, amp * Math.sin(w)], c.pivot);
     if (type === 'pulse') q = q.map((v, i) => c.pivot[i] + (v - c.pivot[i]) * (1 + amp / 100 * Math.sin(w)));
     if (type === 'float') q = [q[0], q[1] + amp / 10 * Math.sin(w), q[2]];
+    if (key) {
+      q = rotate(q.map((v, i) => key.pivot[i] + (v - key.pivot[i]) * key.scale), key.rot, key.pivot).map((v, i) => v + key.pos[i]);
+    }
     return q;
   }
 
@@ -892,8 +895,20 @@
       name: c.name, type: 'cube', uuid: uuid(i + 1), from: c.from.map(n), to: to(c).map(n), origin: c.pivot.map(n), rotation: c.rot, box_uv: false,
       faces: Object.fromEntries(FACES.map(f => { const [x, y, w, h] = atlas.uv[c.id][f]; return [f, { uv: [x, y, x + w, y + h], texture: 0 }]; })),
     }));
-    const outliner = Object.keys(PARTS).map((p, i) => ({ name: p, uuid: uuid(900000 + i), origin: PARTS[p], children: elements.filter((_, k) => m.cubes[k].part === p).map(e => e.uuid) })).filter(g => g.children.length);
-    return JSON.stringify({ meta: { format_version: '4.10', model_format: 'free', box_uv: false }, name: m.name, resolution: { width: atlas.W, height: atlas.H }, elements, outliner,
+    const groups = {};
+    m.cubes.forEach((c, i) => {
+      if (!keyedLayer(m, c)) return;
+      const name = keyBone(m, c);
+      (groups[name] ||= { name, uuid: uuid(950000 + i), origin: layerPivot(m, layerOf(c), mirrored(m, c)), part: c.part, children: [] }).children.push(elements[i].uuid);
+    });
+    const animations = (m.anims || []).map((a, i) => ({
+      uuid: uuid(970000 + i), name: a.name, loop: a.loop === 'once' ? 'once' : a.loop === 'hold' ? 'hold' : 'loop', length: a.len,
+      animators: Object.fromEntries(Object.entries(keyBones(m, a)).map(([bone, c]) => [groups[bone].uuid, { name: bone, type: 'bone',
+        keyframes: Object.entries(CHANNELS).flatMap(([ch, [field, conv]]) => channel(a.tracks[layerOf(c)], mirrored(m, c), field, conv)
+          .map(([time, [x, y, z]]) => ({ channel: ch, time, interpolation: 'linear', data_points: [{ x, y, z }] }))) }])),
+    }));
+    const outliner = Object.keys(PARTS).map((p, i) => ({ name: p, uuid: uuid(900000 + i), origin: PARTS[p], children: [...elements.filter((_, k) => m.cubes[k].part === p && !keyedLayer(m, m.cubes[k])).map(e => e.uuid), ...Object.values(groups).filter(g => g.part === p)] })).filter(g => g.children.length);
+    return JSON.stringify({ meta: { format_version: '4.10', model_format: 'free', box_uv: false }, name: m.name, resolution: { width: atlas.W, height: atlas.H }, elements, outliner, animations,
       textures: [{ name: slug(m.name) + '.png', id: '0', uuid: uuid(999999), source: pngUrl }] });
   }
 
@@ -906,7 +921,9 @@
     const bone = (name, pivot, parent) => bones[name] || (bones[name] = { name, ...(parent && { parent }), pivot: BPIVOT(pivot).map(n), cubes: [] });
     m.cubes.forEach((c, i) => {
       bone(c.part, PARTS[c.part]);
-      const b = c.anim.type === 'none' ? bones[c.part] : bone(boneName(c, i), bonePivot(c), c.part);
+      let parent = c.part;
+      if (keyedLayer(m, c)) { parent = keyBone(m, c); bone(parent, layerPivot(m, layerOf(c), mirrored(m, c)), c.part); }
+      const b = c.anim.type === 'none' ? bones[parent] : bone(boneName(c, i), bonePivot(c), parent);
       const cb = { origin: [n(-(c.from[0] + c.size[0])), n(c.from[1]), n(c.from[2])], size: c.size.map(n), uv: {} };
       if (c.rot.some(v => v)) { cb.pivot = BPIVOT(c.pivot).map(n); cb.rotation = [-c.rot[0] || 0, -c.rot[1] || 0, c.rot[2]]; }
       for (const f of FACES) {
@@ -916,6 +933,77 @@
       b.cubes.push(cb);
     });
     return JSON.stringify({ format_version: '1.12.0', 'minecraft:geometry': [{ description: { identifier: 'geometry.' + slug(m.name), texture_width: atlas.W, texture_height: atlas.H, visible_bounds_width: 4, visible_bounds_height: 4, visible_bounds_offset: [0, 1.5, 0] }, bones: Object.values(bones) }] }, null, 2);
+  }
+
+  // ---------- animacoes por quadros-chave ----------
+  // m.anims = [{ name, len, loop, tracks: { camada: [{ t, rot, pos, scale, ease }] } }]; m.rig = { camada: { pivot, mirror } }
+  const layerOf = c => c.layer || c.name;
+  const EASES = { linear: u => u, smooth: u => u * u * (3 - 2 * u), in: u => u * u, out: u => u * (2 - u), step: () => 0 };
+  const rest = () => ({ rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 });
+
+  function sample(keys, t) {
+    if (!keys || !keys.length) return rest();
+    let i = keys.findIndex(k => k.t > t);
+    if (i === 0) return keys[0];
+    if (i < 0) return keys[keys.length - 1];
+    const a = keys[i - 1], b = keys[i], u = (EASES[a.ease] || EASES.linear)((t - a.t) / (b.t - a.t));
+    const mix = (x, y) => x + (y - x) * u;
+    return { rot: a.rot.map((v, k) => mix(v, b.rot[k])), pos: a.pos.map((v, k) => mix(v, b.pos[k])), scale: mix(a.scale, b.scale) };
+  }
+
+  // segundos corridos -> ponto dentro da animacao, conforme a repeticao
+  function animAt(a, t) {
+    if (a.loop === 'loop') return t % a.len;
+    if (a.loop === 'pingpong') { const u = t % (a.len * 2); return u > a.len ? a.len * 2 - u : u; }
+    return Math.min(t, a.len);
+  }
+
+  const mirrored = (m, c) => !!m.rig?.[layerOf(c)]?.mirror && side(c) < 0;
+  function layerPivot(m, layer, flip) {
+    const p = m.rig?.[layer]?.pivot || m.cubes.find(c => layerOf(c) === layer && side(c) > 0)?.pivot || m.cubes.find(c => layerOf(c) === layer)?.pivot || [0, 0, 0];
+    return flip ? [-Math.abs(p[0]), p[1], p[2]] : m.rig?.[layer]?.mirror ? [Math.abs(p[0]), p[1], p[2]] : p;
+  }
+  const flipPose = k => ({ rot: [k.rot[0], -k.rot[1], -k.rot[2]], pos: [-k.pos[0], k.pos[1], k.pos[2]], scale: k.scale });
+
+  function pose(m, a, c, t) {
+    const layer = layerOf(c), keys = a?.tracks?.[layer];
+    if (!keys?.length) return null;
+    const flip = mirrored(m, c), k = sample(keys, t);
+    return { ...(flip ? flipPose(k) : k), pivot: layerPivot(m, layer, flip) };
+  }
+
+  const keyedLayer = (m, c) => (m.anims || []).some(a => a.tracks[layerOf(c)]?.length);
+  const keyBone = (m, c) => `k_${slug(layerOf(c))}_${c.part}${mirrored(m, c) ? '_e' : ''}`;
+
+  // um canal de uma faixa no formato Bedrock/Blockbench: { "0.5": [x,y,z] }. Curvas viram pontos a cada 0,05 s.
+  function channel(keys, flip, field, conv) {
+    let times = keys.map(k => k.t);
+    if (keys.some(k => k.ease !== 'linear')) {
+      const last = times[times.length - 1];
+      for (let t = times[0]; t < last; t += 0.05) times.push(+t.toFixed(2));
+      keys.forEach((k, i) => { if (k.ease === 'step' && keys[i + 1]) times.push(+(keys[i + 1].t - 0.001).toFixed(3)); });
+      times = [...new Set(times)].sort((a, b) => a - b);
+    }
+    return times.map(t => { const k = sample(keys, t); return [t, conv((flip ? flipPose(k) : k)[field])]; });
+  }
+  const CHANNELS = {
+    rotation: ['rot', v => [n(-v[0]) || 0, n(-v[1]) || 0, n(v[2])]],
+    position: ['pos', v => [n(-v[0]) || 0, n(v[1]), n(v[2])]],
+    scale: ['scale', v => [n(v), n(v), n(v)]],
+  };
+  // ossos com quadros-chave: { nome: cubo representante }
+  const keyBones = (m, a) => Object.fromEntries(m.cubes.filter(c => a.tracks[layerOf(c)]?.length).map(c => [keyBone(m, c), c]));
+
+  function keyAnimations(m) {
+    return Object.fromEntries((m.anims || []).map(a => [`animation.${slug(m.name)}.${slug(a.name)}`, {
+      loop: a.loop === 'once' ? false : a.loop === 'hold' ? 'hold_on_last_frame' : true,
+      animation_length: a.loop === 'pingpong' ? a.len * 2 : a.len,
+      bones: Object.fromEntries(Object.entries(keyBones(m, a)).map(([bone, c]) => {
+        let keys = a.tracks[layerOf(c)];
+        if (a.loop === 'pingpong') keys = [...keys, ...[...keys].reverse().map(k => ({ ...k, t: +(a.len * 2 - k.t).toFixed(3), ease: 'linear' }))].sort((x, y) => x.t - y.t);
+        return [bone, Object.fromEntries(Object.entries(CHANNELS).map(([name, [field, conv]]) => [name, Object.fromEntries(channel(keys, mirrored(m, c), field, conv))]))];
+      })),
+    }]));
   }
 
   function animation(m) {
@@ -933,7 +1021,7 @@
         type === 'pulse' ? { scale: [0, 1, 2].map(() => `1+${n(amp / 100)}*${s}`) } :
         { position: [0, `${n(amp / 10)}*${s}`, 0] };
     });
-    return JSON.stringify({ format_version: '1.8.0', animations: { [`animation.${slug(m.name)}.idle`]: { loop: true, bones } } }, null, 2);
+    return JSON.stringify({ format_version: '1.8.0', animations: { [`animation.${slug(m.name)}.idle`]: { loop: true, bones }, ...keyAnimations(m) } }, null, 2);
   }
 
   // modelo de item Java para o slot da cabeca: bloco na cabeca ocupa 10px, entao 1px = 1.6 unidades
@@ -1013,6 +1101,9 @@
       for (const f of Object.values(c.faces || {})) f.d = Uint8ClampedArray.from(atob(f.d), ch => ch.charCodeAt(0));
       syncFaces(c, m.res);
     }
+    const num = Number.isFinite;
+    m.anims = (Array.isArray(m.anims) ? m.anims : []).filter(a => a && a.tracks && a.len > 0).map(a => ({ ...a, name: String(a.name),
+      tracks: Object.fromEntries(Object.entries(a.tracks).map(([l, keys]) => [l, (Array.isArray(keys) ? keys : []).filter(k => k && num(k.t) && num(k.scale) && vec(k.rot) && vec(k.pos)).sort((x, y) => x.t - y.t)])) }));
     return m;
   }
 
@@ -1065,6 +1156,6 @@
     return pieces;
   }
 
-  const api = { attach, reflect, yinPieces, FRAMES, effect, hasFx, atlasStrip, scale, voxelize, fromBbmodel, FACES, PARTS, SHADE, TEMPLATES, CATEGORIES, PRIMITIVES, corners, rotate, world, to, hex, cube, mirror, syncFaces, faceSize, newFace, pack, bbmodel, bedrock, animation, javaModel, obj, zip, slug, serialize, parse };
+  const api = { layerOf, sample, animAt, pose, layerPivot, EASES, attach, reflect, yinPieces, FRAMES, effect, hasFx, atlasStrip, scale, voxelize, fromBbmodel, FACES, PARTS, SHADE, TEMPLATES, CATEGORIES, PRIMITIVES, corners, rotate, world, to, hex, cube, mirror, syncFaces, faceSize, newFace, pack, bbmodel, bedrock, animation, javaModel, obj, zip, slug, serialize, parse };
   if (typeof module !== 'undefined') module.exports = api; else G.Core = api;
 })(this);

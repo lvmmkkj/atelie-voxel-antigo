@@ -1,3 +1,4 @@
 _backups/
 dist/
 *.log
+installer/lib/

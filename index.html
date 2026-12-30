@@ -303,7 +303,22 @@
 #loupe { position: fixed; z-index: 50; pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; background: #15161c; color: #fff; border: 1px solid #fff5; border-radius: 8px; font: 12px monospace; }
 #loupe[hidden] { display: none; } #loupe i { width: 28px; height: 28px; border-radius: 5px; border: 1px solid #fff8; }
 .axes { display: grid; gap: 4px; }
-.axis { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 4px; align-items: center; } .axis b { font-size: 11px; opacity: .7; }
+#timeline { position: fixed; z-index: 7; left: 388px; right: 300px; bottom: 22px; height: 260px; background: var(--panel); border-top: 2px solid var(--line); display: flex; flex-direction: column; font-size: 12px; }
+  #timeline.hide { display: none; } body.tl .dock { display: none; }
+  .tlbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px; border-bottom: 1px solid var(--line); }
+  .tlbar button, .tlbar select, .tlbar input { flex: none; padding: 3px 7px; font-size: 12px; width: auto; } .tlbar #tlLen { width: 58px !important; margin: 0 !important; } .tlbar .sep { width: 1px; height: 18px; background: var(--line); } #tlTime { min-width: 48px; }
+  .tlbody { flex: 1; display: flex; min-height: 0; } #tlTracks { flex: 1; min-width: 0; overflow: hidden auto; position: relative; }
+  .tlbar label { flex-direction: row !important;  display: flex !important; flex: none; width: auto !important; gap: 4px; align-items: center; margin: 0; white-space: nowrap; } .tlbar button { flex: none; } #tlPose label { display: flex; gap: 6px; align-items: center; }
+  .tlrow { display: flex; height: 24px; border-bottom: 1px solid var(--line); cursor: pointer; } .tlrow.on { background: var(--accent-soft); }
+  .tlrow > span { width: 120px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  .lane { flex: 1; position: relative; margin: 0 8px; touch-action: none; } .lane i { position: absolute; top: 7px; width: 9px; height: 9px; margin-left: -4.5px; background: #f5c84c; transform: rotate(45deg); cursor: ew-resize; }
+  .lane i.on { background: #fff; outline: 2px solid var(--accent); } .lane u { position: absolute; top: 0; bottom: 0; width: 1px; background: #ff5d6c; }
+  .lane small { position: absolute; top: 5px; color: var(--dim); }
+  #tlPose { width: 250px; flex: none; overflow-x: hidden !important; padding: 8px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+  .xyz { display: grid; grid-template-columns: 56px repeat(3, 1fr); gap: 3px; align-items: center; } .xyz input { min-width: 0; padding: 3px; font-size: 12px; }
+  #viewbar { flex-wrap: nowrap !important; white-space: nowrap; } #viewbar svg.i { display: none; } #viewbar button { padding: 6px 7px !important; }
+  #refBox { position: fixed; z-index: 6; right: 320px; top: 104px; width: 260px; } #refBox img { width: 100%; pointer-events: none; } #refBox div { display: flex; gap: 6px; }
+  .axis { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 4px; align-items: center; } .axis b { font-size: 11px; opacity: .7; }
 .axis button { flex-direction: row; justify-content: center; gap: 6px; min-height: 30px; padding: 4px; }
 #layers .layerbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 6px 8px; }
 #layers .layerbar button { width: 100%; height: auto; min-width: 0; margin: 0; flex-direction: column; justify-content: center; gap: 2px; padding: 5px 0; font-size: 10px; border: 1px solid #ffffff1f; border-radius: 6px; }
@@ -483,11 +498,36 @@
   <nav class="glass model" id="steps" aria-label="Passos"><button data-step="1" title="Escolha um modelo pronto à esquerda"><b>1</b>Escolher</button><button data-step="2" title="Tamanho e posição"><b>2</b>Ajustar</button><button data-step="3" title="Cores e textura"><b>3</b>Pintar</button><button data-step="4" title="Baixar o cosmético"><b>4</b>Exportar</button></nav>
   <div class="glass" id="viewbar">
     <button data-view="0">Frente</button><button data-view="3.14159">Costas</button><button data-view="1.5708">Lado</button>
-    <button id="animBtn" class="on"><svg class="i"><use href="#i-play"/></svg><span>Animar</span></button><button id="walkBtn"><svg class="i"><use href="#i-walk"/></svg><span>Andar</span></button><button id="skinBtn"><svg class="i"><use href="#i-user"/></svg><span>Skin</span></button><button id="shotBtn"><svg class="i"><use href="#i-camera"/></svg><span>Foto</span></button>
+    <button id="animBtn" class="on"><svg class="i"><use href="#i-play"/></svg><span>Animar</span></button><button id="walkBtn"><svg class="i"><use href="#i-walk"/></svg><span>Andar</span></button><button id="skinBtn"><svg class="i"><use href="#i-user"/></svg><span>Skin</span></button><button id="tlBtn" class="model" title="Criar animações quadro a quadro"><svg class="i"><use href="#i-sliders"/></svg><span>Animações</span></button><button id="refBtn" title="Mostrar uma imagem de referência por cima"><svg class="i"><use href="#i-image"/></svg><span>Referência</span></button><button id="recBtn" title="Gravar um vídeo da prévia"><svg class="i"><use href="#i-camera"/></svg><span>Vídeo</span></button><button id="shotBtn"><svg class="i"><use href="#i-camera"/></svg><span>Foto</span></button>
   </div>
 </div>
 <footer id="status"><div id="hint"></div><span>Ateliê Voxel</span></footer>
 <div id="msg" role="status"></div>
+<section id="timeline" class="hide" aria-label="Linha do tempo">
+  <div class="tlbar">
+    <select id="tlAnim" aria-label="Animação"></select><button id="tlNew">Nova</button><button id="tlCopyAnim">Duplicar</button><button id="tlName">Renomear</button><button id="tlDelAnim">Apagar</button>
+    <span class="sep"></span><button id="tlPlay">▶ Tocar</button><output id="tlTime">0.00 s</output>
+    <label>Duração <input id="tlLen" type="number" min="0.1" max="60" step="0.1"></label>
+    <select id="tlLoop" aria-label="Repetição"><option value="loop">Repetir</option><option value="pingpong">Vai e volta</option><option value="once">Uma vez</option><option value="hold">Parar no fim</option></select>
+    <span class="sep"></span><button id="tlAdd" title="K">+ Quadro</button><button id="tlCopy">Copiar</button><button id="tlPaste">Colar</button><button id="tlDel">Tirar quadro</button>
+    <select id="tlEase" aria-label="Curva até o próximo quadro"><option value="linear">Linear</option><option value="smooth">Suave</option><option value="in">Acelerar</option><option value="out">Frear</option><option value="step">Pular</option></select>
+    <select id="tlPreset" aria-label="Movimento pronto"><option value="">Movimento pronto…</option><option value="flap">Bater</option><option value="bob">Flutuar</option><option value="spin">Girar</option><option value="pulse">Pulsar</option></select>
+    <button id="tlClose" aria-label="Fechar">✕</button>
+  </div>
+  <div class="tlbody">
+    <div id="tlTracks"></div>
+    <div id="tlPose">
+      <b id="tlLayer">Escolha uma camada</b>
+      <div class="xyz" data-f="rot"><span>Girar</span><input type="number" step="5"><input type="number" step="5"><input type="number" step="5"></div>
+      <div class="xyz" data-f="pos"><span>Mover</span><input type="number" step="0.5"><input type="number" step="0.5"><input type="number" step="0.5"></div>
+      <div class="xyz" data-f="pivot"><span>Eixo</span><input type="number" step="0.5"><input type="number" step="0.5"><input type="number" step="0.5"></div>
+      <div class="xyz"><span>Tamanho</span><input id="tlScale" type="number" step="0.05" min="0"></div>
+      <label><input type="checkbox" id="tlMirror"> Espelhar o lado esquerdo (asas)</label>
+    </div>
+  </div>
+</section>
+<input type="file" id="refFile" accept="image/*" hidden>
+<div id="refBox" hidden><img id="refImg" alt="Referência"><div><input type="range" id="refAlpha" min="0.1" max="1" step="0.05" value="0.5" aria-label="Transparência"><button id="refOff">Tirar</button></div></div>
 <section id="tutorial" class="hide" aria-live="polite">
   <div class="row"><b id="tutTitle" style="flex:1"></b><span id="tutCount" class="dim"></span></div>
   <p id="tutText"></p>
@@ -521,5 +561,6 @@
 <script src="scenes.js"></script>
 <script src="help.js"></script>
 <script src="app.js"></script>
+<script src="anim.js"></script>
 </body>
 </html>

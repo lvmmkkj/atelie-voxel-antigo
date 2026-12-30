@@ -81,3 +81,23 @@ for (const n of C.CATEGORIES.HD) {
   C.reflect(p, t);
   assert.ok(t.id === id && t.twin === p.id && t.from[0] === -8);
 }
+
+// quadros-chave: interpolacao, repeticao, espelho, salvar e exportar
+{
+  const C = require('./core.js'), assert = require('assert');
+  const k = (t, y, ease = 'linear') => ({ t, rot: [0, y, 0], pos: [0, 0, 0], scale: 1, ease });
+  assert.strictEqual(C.sample([k(0, 0), k(1, 40)], 0.5).rot[1], 20);
+  assert.strictEqual(C.sample([k(0, 0, 'step'), k(1, 40)], 0.9).rot[1], 0);
+  assert.strictEqual(C.animAt({ len: 2, loop: 'pingpong' }, 3), 1);
+  const cubes = [C.cube({ layer: 'asa', from: [1, 20, 2], size: [4, 4, 1] }), C.cube({ layer: 'asa', from: [-5, 20, 2], size: [4, 4, 1] })];
+  const m = { name: 't', res: 1, cubes, rig: { asa: { mirror: true } }, anims: [{ name: 'voar', len: 1, loop: 'loop', tracks: { asa: [k(0, 0), k(1, 40)] } }] };
+  cubes.forEach(c => C.syncFaces(c, 1));
+  assert.strictEqual(C.pose(m, m.anims[0], cubes[1], 0.5).rot[1], -20);
+  assert.strictEqual(C.parse(C.serialize(m)).anims[0].tracks.asa.length, 2);
+  const atlas = C.pack(cubes), geo = JSON.parse(C.bedrock(m, atlas))['minecraft:geometry'][0].bones.map(b => b.name);
+  const anim = JSON.parse(C.animation(m)).animations['animation.t.voar'];
+  assert.ok(Object.keys(anim.bones).length === 2 && Object.keys(anim.bones).every(b => geo.includes(b)));
+  const bb = JSON.parse(C.bbmodel(m, atlas, ''));
+  assert.strictEqual(Object.keys(bb.animations[0].animators).length, 2);
+  console.log('ok quadros-chave');
+}

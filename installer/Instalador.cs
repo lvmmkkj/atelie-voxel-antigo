@@ -18,10 +18,12 @@ static class Instalador
     static extern bool SetProcessDPIAware();
 
     const string Nome = "Ateliê Voxel";
-    const string Versao = "1.6.0";
+    const string Versao = "1.7.0";
     const string Chave = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AtelieVoxel";
     const string Desinstalador = "Desinstalar.exe";
-    static readonly string[] Arquivos = { "index.html", "app.js", "core.js", "yin-pacote.js", "yin.js", "help.js", "scenes.js", "icon.ico" };
+    const string Programa = "AtelieVoxel.exe";
+    static readonly string[] Arquivos = { "index.html", "app.js", "core.js", "yin-pacote.js", "yin.js", "anim.js", "help.js", "scenes.js", "icon.ico",
+        Programa, "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll" };
 
     static string PastaPadrao
     {
@@ -101,30 +103,15 @@ static class Instalador
     static string AtalhoMenu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Nome + ".lnk"); } }
     static string AtalhoArea { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Nome + ".lnk"); } }
 
-    // abre em janela propria pelo Edge; sem o Edge, abre no navegador padrao
     static void Atalho(string caminho, string pasta)
     {
-        string pagina = Path.Combine(pasta, "index.html");
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
         dynamic atalho = shell.CreateShortcut(caminho);
-        string edge = Edge();
-        atalho.TargetPath = edge ?? pagina;
-        if (edge != null) atalho.Arguments = "--app=\"" + new Uri(pagina).AbsoluteUri + "\" --start-maximized";
-        atalho.IconLocation = Path.Combine(pasta, "icon.ico");
+        atalho.TargetPath = Path.Combine(pasta, Programa);
+        atalho.Arguments = "";
         atalho.WorkingDirectory = pasta;
         atalho.Description = "Crie cosméticos para Minecraft";
         atalho.Save();
-    }
-
-    static string Edge()
-    {
-        foreach (RegistryKey raiz in new[] { Registry.CurrentUser, Registry.LocalMachine })
-            using (RegistryKey k = raiz.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe"))
-            {
-                string v = k == null ? null : k.GetValue(null) as string;
-                if (v != null && File.Exists(v)) return v;
-            }
-        return null;
     }
 
     static int Remover(string pasta, bool silencioso)
@@ -281,7 +268,7 @@ static class Instalador
             if (pagina == 3)
             {
                 if (abrir.Checked)
-                    try { Process.Start(File.Exists(AtalhoMenu) ? AtalhoMenu : Path.Combine(caixa.Text.Trim(), "index.html")); }
+                    try { Process.Start(File.Exists(AtalhoMenu) ? AtalhoMenu : Path.Combine(caixa.Text.Trim(), Programa)); }
                     catch (Exception e) { MessageBox.Show("Instalado, mas não foi possível abrir: " + e.Message, Nome); }
                 f.Close();
                 return;
