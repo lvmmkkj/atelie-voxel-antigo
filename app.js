@@ -207,7 +207,20 @@ function showCategory(cat) {
   $('gallery').replaceChildren(...(cat === 'Meus' ? mineCards() : makers.map(([n, make]) => button(n, () => addNamed(n, make), thumb(make())))));
   if (!$('gallery').children.length) $('gallery').textContent = 'Vazio. Selecione um cosmético e use "Salvar na coleção".';
   showCategory.last = cat;
+  $('busca').value = '';
 }
+// Busca em todas as categorias, sem ligar para acentos; apagar o texto volta para a categoria.
+const semAcento = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+$('busca').oninput = () => {
+  const q = semAcento($('busca').value.trim());
+  if (!q) return showCategory(showCategory.last);
+  const nomes = [...new Set(Object.values(C.CATEGORIES).flat())].filter(n => semAcento(n).includes(q));
+  all('#cats button').forEach(b => b.classList.remove('on'));
+  $('catTitle').textContent = 'Resultados';
+  $('imports').classList.add('hide');
+  $('gallery').replaceChildren(...nomes.map(n => button(n, () => addNamed(n, C.TEMPLATES[n]), thumb(C.TEMPLATES[n]()))));
+  if (!nomes.length) $('gallery').textContent = 'Nada encontrado.';
+};
 $('cats').replaceChildren(...Object.keys(ICONS).map(k => { const b = button(SHORT[k] || k, () => showCategory(k), icon(ICONS[k])); b.dataset.cat = k; b.title = k; return b; }));
 showCategory(Object.keys(ICONS)[0]);
 $('start').replaceChildren(...['Chapéus e cabeça', 'Asas', 'Escudos', 'Auras e pets', 'Animados'].map(k => button(SHORT[k] || k, () => { setTab('model'); showCategory(k); $('help').close(); }, icon(ICONS[k]))),

@@ -291,6 +291,9 @@
   #steps button b { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--line); color: var(--text); font-size: 10px; }
   #steps button.on { background: var(--accent-soft); color: var(--text); } #steps button.on b { background: var(--accent); color: #fff; }
   @media (max-width: 1100px) { #view { left: 356px; } .dock { left: 356px; } #steps button { padding: 5px 6px; } }
+  /* Menos ruído: os modos do topo já fazem o papel da barra de passos, e a ajuda vira só ícone. */
+  #steps, #tutBtn span, #helpBtn span { display: none; }
+  #busca { width: 100%; margin-bottom: 8px; }
 </style>
 </head>
 <body>
@@ -332,6 +335,7 @@
 <aside id="left" class="side glass">
   <nav id="cats" class="model" aria-label="Categorias"></nav>
   <div class="scroll">
+    <input type="search" class="model" id="busca" placeholder="Buscar modelo..." aria-label="Buscar modelo em todas as categorias">
     <h2 class="model" id="catTitle"></h2>
     <div id="gallery" class="model"></div>
     <div class="row fill model hide" id="imports"><button id="voxBtn" title="Transforma um PNG pequeno em peças 3D"><svg class="i"><use href="#i-image"/></svg><span>Desenho → 3D</span></button><button id="bbBtn"><svg class="i"><use href="#i-import"/></svg><span>Blockbench</span></button></div>
