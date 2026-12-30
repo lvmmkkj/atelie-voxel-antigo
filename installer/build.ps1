@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot -Parent
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 New-Item -ItemType Directory -Force "$raiz\dist" | Out-Null
-$recursos = 'index.html', 'app.js', 'core.js', 'help.js', 'scenes.js', 'icon.ico' | ForEach-Object { "/resource:$raiz\$_,$_" }
+$recursos = 'index.html', 'app.js', 'core.js', 'yin-pacote.js', 'yin.js', 'help.js', 'scenes.js', 'icon.ico' | ForEach-Object { "/resource:$raiz\$_,$_" }
 $recursos += 1..4 | ForEach-Object { "/resource:$PSScriptRoot\img\foto$_.jpg,foto$_.jpg" }
 & $csc /nologo /codepage:65001 /target:winexe /optimize+ "/win32icon:$raiz\icon.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll "/out:$raiz\dist\Instalador-Atelie-Voxel.exe" $recursos "$PSScriptRoot\Instalador.cs"
 if ($LASTEXITCODE) { throw "Falha ao compilar ($LASTEXITCODE)" }

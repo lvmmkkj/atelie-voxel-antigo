@@ -11,11 +11,22 @@ let skin = defaultSkin();
 function defaultSkin() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'), box = (color, ...r) => { x.fillStyle = color; x.fillRect(...r); };
-  box('#c69678', 0, 0, 32, 16); box('#c69678', 40, 16, 16, 16); box('#c69678', 32, 48, 16, 16);
-  box('#3c8296', 16, 16, 24, 16); box('#373c78', 0, 16, 16, 16); box('#373c78', 16, 48, 16, 16);
-  box('#4a3022', 8, 0, 8, 8); box('#4a3022', 0, 8, 32, 2);
-  for (const ex of [9, 13]) { box('#ffffff', ex, 12, 2, 1); box('#35408a', ex === 9 ? 10 : 13, 12, 1, 1); }
-  box('#8a5a48', 11, 14, 2, 1);
+  const pele = '#c99374', cabelo = '#3f2a1d', camisa = '#2f9ea8', calca = '#3b4186', bota = '#2a2c36';
+  box(pele, 0, 0, 32, 16); box(pele, 40, 16, 16, 16); box(pele, 32, 48, 16, 16);
+  box(camisa, 16, 16, 24, 16); box(calca, 0, 16, 16, 16); box(calca, 16, 48, 16, 16);
+  // cabelo: topo, nuca, laterais e franja
+  box(cabelo, 8, 0, 8, 8); box(cabelo, 0, 8, 32, 2); box(cabelo, 24, 8, 8, 6); box(cabelo, 0, 10, 2, 2); box(cabelo, 22, 10, 2, 2); box(cabelo, 8, 10, 1, 1); box(cabelo, 15, 10, 1, 1); box(cabelo, 11, 10, 3, 1);
+  for (const ex of [9, 13]) { box('#f6f7fb', ex, 12, 2, 1); box('#3b56b0', ex === 9 ? 10 : 13, 12, 1, 1); box('#6b4632', ex, 11, 2, 1); }
+  box('#b47e62', 11, 13, 2, 1); box('#8a5446', 10, 14, 4, 1);
+  // mangas, gola, cinto, botas
+  for (const [mx, my] of [[40, 20], [32, 52]]) { box(camisa, mx, my, 16, 5); box('#24808a', mx, my + 4, 16, 1); }
+  box(camisa, 44, 16, 4, 4); box(camisa, 36, 48, 4, 4);
+  box('#24808a', 22, 20, 4, 1); box(pele, 23, 20, 2, 1); box('#2b2019', 16, 30, 24, 2); box('#e0b84a', 23, 30, 2, 2);
+  for (const [px, py] of [[0, 20], [16, 52]]) { box(bota, px, py + 9, 16, 3); box('#4a4d5c', px, py + 9, 16, 1); }
+  // granulado leve para nao ficar tudo chapado
+  const img = x.getImageData(0, 0, 64, 64);
+  for (let i = 0; i < img.data.length; i += 4) { const k = 1 + (((i * 7919) % 97) / 97 - 0.5) * 0.09; for (let j = 0; j < 3; j++) img.data[i + j] *= k; }
+  x.putImageData(img, 0, 0);
   return c;
 }
 
@@ -53,6 +64,8 @@ function changed() {
   model.cubes.forEach(c => C.syncFaces(c, model.res));
   if (!selected()) sel = null;
   dirty = true; ui(); autosave();
+  // apagou tudo: volta para o painel que ensina por onde comecar
+  if (!model.cubes.length && tab === 'model') { setPane('adjust'); setTool('select'); }
 }
 const openLayers = new Set();
 const layerKey = c => c.group || 'solto';
@@ -62,6 +75,21 @@ function iconButton(name, label, onclick) {
   return b;
 }
 function change(fn) { checkpoint(); fn(); changed(); }
+function drag_(el, data) { el.draggable = true; el.ondragstart = e => e.dataTransfer.setData('text/plain', data); }
+function drop_(el, fn) {
+  el.ondragover = e => e.preventDefault();
+  el.ondrop = e => { e.preventDefault(); const d = e.dataTransfer.getData('text/plain'); if (/^(layer|piece):/.test(d)) fn(d); };
+}
+// a camada "key" passa a ocupar o lugar da camada "over"
+function moveLayer(key, over) {
+  if (!over || key === over) return;
+  change(() => {
+    const order = [...new Set(model.cubes.map(layerKey))], from = order.indexOf(key), to = order.indexOf(over);
+    if (from < 0 || to < 0) return;
+    order.splice(to, 0, ...order.splice(from, 1));
+    model.cubes.sort((a, b) => order.indexOf(layerKey(a)) - order.indexOf(layerKey(b)));
+  });
+}
 function drawLayers() {
   const layers = new Map();
   for (const c of model.cubes) (layers.get(layerKey(c)) || layers.set(layerKey(c), []).get(layerKey(c))).push(c);
@@ -72,7 +100,13 @@ function drawLayers() {
     row.className = 'layer' + (key === current ? ' on' : '') + (hidden ? ' off' : '');
     row.tabIndex = 0;
     label.className = 'label'; label.textContent = name; label.title = 'Duplo clique para renomear';
-    label.ondblclick = () => { const n = prompt('Nome da camada:', name); if (n) change(() => cubes.forEach(c => (c.layer = n.slice(0, 40)))); };
+    const rename = () => { const n = prompt('Nome da camada:', name); if (n) change(() => cubes.forEach(c => (c.layer = n.slice(0, 40)))); };
+    label.ondblclick = rename;
+    drag_(row, 'layer:' + key);
+    drop_(row, data => data.startsWith('piece:') ? change(() => {
+      const c = model.cubes.find(o => o.id === data.slice(6));
+      if (c && !locked) Object.assign(c, { group: cubes[0].group, layer: cubes[0].layer });
+    }) : moveLayer(data.slice(6), key));
     row.onclick = e => { if (e.detail > 1) return; sel = cubes[0].id; $('scope').value = 'group'; ui(); };
     row.onkeydown = e => { if (e.key === 'Enter') row.onclick(e); };
     row.append(
@@ -80,13 +114,30 @@ function drawLayers() {
       iconButton(openLayers.has(key) ? 'down' : 'right', 'Ver as peças', () => { openLayers.has(key) ? openLayers.delete(key) : openLayers.add(key); drawLayers(); }),
       thumb(cubes), label,
       iconButton(locked ? 'lock' : 'unlock', locked ? 'Desbloquear' : 'Bloquear contra mudanças', () => change(() => cubes.forEach(c => (c.locked = !locked)))),
-      iconButton('trash', 'Apagar camada', () => (locked ? say('Camada bloqueada.') : (change(() => (model.cubes = model.cubes.filter(c => layerKey(c) !== key))), say(`${name} apagado. Ctrl+Z traz de volta.`)))));
+      iconButton('trash', 'Apagar camada', () => (locked ? say('Camada bloqueada.') : (change(() => (model.cubes = model.cubes.filter(c => layerKey(c) !== key))), say(`Camada “${name}” apagada. Ctrl+Z traz de volta.`)))));
     box.append(row);
+    if (key === current) {
+      const bar = document.createElement('div'); bar.className = 'layerbar';
+      const order = [...layers.keys()], at = order.indexOf(key);
+      bar.append(
+        button('Subir', () => moveLayer(key, order[at + 1]), icon('up')),
+        button('Descer', () => moveLayer(key, order[at - 1]), icon('down')),
+        button('Renomear', rename, icon('pencil')),
+        button('Duplicar', () => change(() => {
+          const ids = new Map(cubes.map(c => [c.id, C.cube().id])); // os pares continuam pares na copia
+          const copy = newGroup(cubes.map(c => Object.assign(structuredClone(c), { id: ids.get(c.id), twin: ids.get(c.twin), layer: name + ' cópia' })));
+          model.cubes.push(...copy); sel = copy[0].id;
+        }), icon('plus')));
+      box.append(bar);
+    }
     if (openLayers.has(key)) for (const c of cubes) {
       const piece = document.createElement('div');
       piece.className = 'piece' + (c.id === sel ? ' on' : ''); piece.textContent = c.name; piece.tabIndex = 0;
       piece.onclick = () => { sel = c.id; $('scope').value = 'one'; ui(); };
       piece.onkeydown = e => { if (e.key === 'Enter') piece.onclick(); };
+      piece.ondblclick = () => { const n = prompt('Nome da peça:', c.name); if (n) change(() => (c.name = n.slice(0, 40))); };
+      piece.title = 'Arraste para outra camada • duplo clique renomeia';
+      drag_(piece, 'piece:' + c.id);
       box.append(piece);
     }
     return box;
@@ -95,12 +146,12 @@ function drawLayers() {
 function ui() {
   drawLayers();
   const c = selected();
-  $('count').textContent = model.cubes.length || '';
+  $('count').textContent = model.cubes.length;
   $('faceTip').classList.toggle('hide', !!c);
   all('.noSel').forEach(e => e.classList.toggle('hide', !!c || tab !== 'model'));
   $('props').classList.toggle('hide', !c || tab !== 'model');
   if (c) {
-    $('pName').value = c.name; $('pPart').value = c.part; $('aType').value = c.anim.type; $('aSpeed').value = c.anim.speed; $('aAmp').value = c.anim.amp; $('aPhase').value = c.anim.phase || 0; $('fxType').value = c.fx?.type || 'none'; $('fxSpeed').value = c.fx?.speed || 1; $('aType').sync?.(); $('fxType').sync?.();
+    $('pName').value = c.name; $('pPart').value = c.part; $('aType').value = c.anim.type; $('aSpeed').value = c.anim.speed; $('aAmp').value = c.anim.amp; $('aPhase').value = c.anim.phase || 0; $('fxType').value = c.fx?.type || 'none'; $('fxSpeed').value = c.fx?.speed || 1; $('aType').sync?.(); $('fxType').sync?.(); $('fxSpeed').sync?.();
     all('[data-vec]').forEach(g => [...g.children].forEach((inp, i) => (inp.value = +c[g.dataset.vec][i].toFixed(2))));
   }
   drawFace();
@@ -113,7 +164,38 @@ function targets() {
   if (scope === 'group' && c?.group) return free(model.cubes.filter(o => o.group === c.group));
   return free(c ? [c] : []);
 }
-function edit(fn) { if (!selected()) return; if (!targets().length) return say('Camada bloqueada ou oculta. Libere no painel Camadas.'); checkpoint(); fn(); changed(); }
+function edit(fn) { if (!selected()) return; if (!targets().length) return say('Camada bloqueada ou oculta. Libere no painel Camadas.'); checkpoint(); fn(); syncTwins(targets()); changed(); }
+let symmetry = false;
+const twinOf = c => c.twin && model.cubes.find(o => o.id === c.twin);
+// a peca escolhida manda; quando o par tambem esta na lista, ele e que e refeito
+function syncTwins(list) {
+  const done = new Set(), side = c => Math.sign(c.from[0] + c.size[0] / 2), main = selected();
+  for (const c of [...list].sort((a, b) => (b === main) - (a === main) || (main && (side(b) === side(main)) - (side(a) === side(main))))) {
+    const t = twinOf(c);
+    if (!t || done.has(c.id) || t.locked) continue;
+    C.reflect(c, t); done.add(t.id); C.syncFaces(t, model.res);
+  }
+}
+function put(c) { // coloca um cubo novo (e o par, com a simetria ligada)
+  model.cubes.push(c);
+  if (symmetry) { const t = C.mirror(c); t.name = c.name + ' (espelho)'; t.twin = c.id; c.twin = t.id; model.cubes.push(t); }
+  sel = c.id; $('scope').value = 'one'; changed();
+}
+function addCube() {
+  checkpoint();
+  const s = selected();
+  if (s && !s.locked) return put(C.attach(s, 'up', 0.5, 0.5, 2));
+  const c = C.cube({ name: 'cubo', part: 'body', from: [symmetry ? 2 : -1, 18, 2], size: [2, 2, 2], color: $('color').value });
+  c.layer = 'Meu modelo'; newGroup([c]); put(c);
+  if (tool === 'select') setTool('move');
+}
+$('addCube').onclick = addCube;
+$('symBtn').onclick = e => { symmetry = !symmetry; e.currentTarget.classList.toggle('on', symmetry); say(symmetry ? 'Simetria ligada: o que for criado ganha um par do outro lado.' : 'Simetria desligada.'); };
+$('fromZero').onclick = () => {
+  if (model.cubes.length && !confirm('Começar do zero? As peças atuais saem (Ctrl+Z traz de volta).')) return;
+  checkpoint(); model.cubes = []; sel = null; symmetry = true; $('symBtn').classList.add('on'); changed(); addCube();
+  say('Simetria ligada. Puxe as setas, ou use Construir e clique numa face para juntar cubos.');
+};
 
 all('[data-vec]').forEach(g => {
   for (let i = 0; i < 3; i++) {
@@ -151,7 +233,13 @@ $('capeFx').onchange = e => { model.capeFx = e.target.value; capeDirty = true; a
 $('repaint').onclick = () => edit(() => targets().forEach(c => { c.color = $('color').value; c.faces = null; }));
 
 const newGroup = list => { const g = C.cube().id; list.forEach(c => (c.group = g)); return list; };
-function add(list, name) { checkpoint(); if (name) list.forEach(c => (c.layer = name)); model.cubes.push(...newGroup(list)); sel = list[0].id; changed(); }
+function add(list, name) { // as partes que o modelo ja nomeia (aba, copa...) viram camadas separadas
+  checkpoint();
+  const res = Math.max(model.res, ...list.map(c => c.res || 1)); // desenhos pintados pedem mais pontos
+  if (res !== model.res) { model.res = res; $('res').value = res; } if (name) list.forEach(c => (c.layer ||= name));
+  for (const layer of new Set(list.map(c => c.layer))) newGroup(list.filter(c => c.layer === layer));
+  model.cubes.push(...list); sel = list[0].id; changed();
+}
 // ---------- galeria ----------
 function tone(q, f) {
   const d = q.faces?.[f]?.d, sum = [0, 0, 0];
@@ -164,9 +252,18 @@ function thumb(cubes) {
   const c = document.createElement('canvas'); c.width = 192; c.height = 144;
   const behind = cubes.reduce((s, q) => s + q.from[2] + q.size[2] / 2, 0) / cubes.length > 1.5;
   const view = p => C.rotate(C.rotate(p, [0, behind ? 210 : 30, 0], [0, 0, 0]), [-22, 0, 0], [0, 0, 0]);
-  const faces = cubes.flatMap(q => C.FACES.map(f => {
+  const quadro = (pts, rgb, f) => ({ pts, z: pts.reduce((s, p) => s + p[2], 0), color: `rgb(${rgb.map(v => v * C.SHADE[f]).join()})` });
+  const faces = cubes.flatMap(q => (q.pintado || C.FACES).flatMap(f => {
     const pts = C.corners(q.from, C.to(q), f, q.top).map(p => view(C.rotate(p, q.rot, q.pivot)));
-    return { pts, z: pts.reduce((s, p) => s + p[2], 0), color: `rgb(${tone(q, f).map(v => v * C.SHADE[f]).join()})` };
+    if (!q.pintado) return [quadro(pts, tone(q, f), f)];
+    // desenho pintado: um quadradinho por ponto, para a miniatura mostrar o formato
+    const { w, h, d } = q.faces?.[f] || {}, at = (u, v) => pts[0].map((_, i) => (pts[0][i] * (1 - u) + pts[1][i] * u) * (1 - v) + (pts[3][i] * (1 - u) + pts[2][i] * u) * v);
+    const list = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3]) list.push(quadro([at(x / w, y / h), at((x + 1) / w, y / h), at((x + 1) / w, (y + 1) / h), at(x / w, (y + 1) / h)], [d[i], d[i + 1], d[i + 2]], f));
+    }
+    return list;
   })).sort((a, b) => b.z - a.z);
   const xs = faces.flatMap(f => f.pts.map(p => -p[0])), ys = faces.flatMap(f => f.pts.map(p => p[1]));
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -180,7 +277,7 @@ function thumb(cubes) {
 }
 const button = (label, onclick, ...children) => { const b = document.createElement('button'); b.append(...children, label); b.onclick = onclick; return b; };
 function addNamed(name, make) { add(make(), name); say(`${name} adicionado. Use Mover (M) para ajustar.`); }
-const ICONS = { 'HD': 'spark', 'Realistas': 'spark', 'Animados': 'spark', 'Chapéus e cabeça': 'hat', 'Rosto': 'glasses', 'Escudos': 'shield', 'Asas': 'wing', 'Costas e corpo': 'bag', 'Auras e pets': 'orbit', 'Formas': 'cube', 'Meus': 'save' };
+const ICONS = { 'Base Cabeça': 'hat', 'Base Rosto': 'glasses', 'Base Corpo': 'bag', 'Base Asas': 'wing', 'Base Capas': 'cape', 'Base Auras': 'orbit', 'HD': 'spark', 'Realistas': 'spark', 'Animados': 'spark', 'Chapéus e cabeça': 'hat', 'Rosto': 'glasses', 'Escudos': 'shield', 'Asas': 'wing', 'Costas e corpo': 'bag', 'Auras e pets': 'orbit', 'Formas': 'cube', 'Meus': 'save' };
 const SHORT = { 'Chapéus e cabeça': 'Chapéus', 'Costas e corpo': 'Costas', 'Auras e pets': 'Auras' };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS(svg.namespaceURI, 'use');
@@ -250,7 +347,7 @@ function chips(select) {
   select.after(box);
   select.sync = () => [...box.children].forEach(b => b.classList.toggle('on', b.dataset.v === select.value));
 }
-chips($('aType')); chips($('fxType'));
+chips($('aType')); chips($('fxType')); chips($('fxSpeed'));
 all('[data-nudge]').forEach(b => (b.onclick = () => {
   const [axis, dir] = b.dataset.nudge.split(',').map(Number);
   edit(() => targets().forEach(c => { c.from[axis] += dir * 0.5; c.pivot[axis] += dir * 0.5; }));
@@ -261,11 +358,11 @@ function copies(make, suffix) {
   if (list.length > 1) newGroup(list);
   model.cubes.push(...list); sel = list[at].id;
 }
-$('dup').onclick = () => edit(() => copies(c => { const d = structuredClone(c); d.id = C.cube().id; d.from[0] += 1; d.pivot[0] += 1; return d; }, ' cópia'));
-$('mir').onclick = () => edit(() => copies(C.mirror, ' (espelho)'));
+$('dup').onclick = () => edit(() => copies(c => { const d = structuredClone(c); d.id = C.cube().id; delete d.twin; d.from[0] += 1; d.pivot[0] += 1; return d; }, ' cópia'));
+$('mir').onclick = () => edit(() => copies(c => Object.assign(C.mirror(c), { twin: undefined }), ' (espelho)'));
 $('bigger').onclick = () => edit(() => C.scale(targets(), 1.1));
 $('smaller').onclick = () => edit(() => C.scale(targets(), 1 / 1.1));
-$('del').onclick = () => edit(() => (model.cubes = model.cubes.filter(c => !targets().includes(c))));
+$('del').onclick = () => edit(() => { const gone = new Set(targets()); if (symmetry) for (const c of [...gone]) { const t = twinOf(c); if (t) gone.add(t); } model.cubes = model.cubes.filter(c => !gone.has(c)); });
 $('clear').onclick = () => { if (confirm('Excluir todas as peças?')) { checkpoint(); model.cubes = []; changed(); } };
 $('newBtn').onclick = () => { if (confirm('Começar um projeto novo? O atual é apagado (Desfazer recupera).')) { checkpoint(); model = { name: 'Meu Cosmetico', res: 2, cubes: [] }; $('name').value = model.name; $('res').value = 2; fillCape(false); $('capeFx').value = 'none'; changed(); } };
 $('name').onchange = e => { model.name = e.target.value; autosave(); };
@@ -273,7 +370,7 @@ $('res').onchange = e => { checkpoint(); model.res = +e.target.value; changed();
 $('undo').onclick = undo; $('redo').onclick = redo;
 $('animBtn').onclick = e => { animate = !animate; e.target.classList.toggle('on', animate); };
 
-function setTool(t) { if (tab === 'model' && !['select', 'move'].includes(t)) setPane('paint'); tool = t; all('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); hint(); }
+function setTool(t) { if (tab === 'model' && ['pencil', 'eraser', 'fill', 'shade', 'pick'].includes(t)) setPane('paint'); tool = t; $('loupe').hidden = true; all('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); hint(); }
 all('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool)));
 $('helpBtn').onclick = () => $('help').showModal();
 all('#exportMenu button').forEach(b => b.addEventListener('click', () => ($('exportMenu').open = false)));
@@ -281,9 +378,15 @@ addEventListener('pointerdown', e => { if (!$('exportMenu').contains(e.target)) 
 addEventListener('pointerdown', e => all('.mb').forEach(m => { if (!m.contains(e.target)) m.open = false; }));
 all('.mb button').forEach(b => b.addEventListener('click', () => (b.closest('details').open = false)));
 function hint() {
-  $('hint').textContent = tool === 'move' ? 'Arraste uma peça para mover • arraste o fundo para girar'
+  const tips = {
+    add: 'Clique numa face para colar um cubo novo ali • arraste o fundo para girar',
+    size: 'Puxe uma bolinha para esticar aquele lado • Shift: ajuste fino',
+    rotate: 'Arraste uma bolinha para girar no eixo dela • passos de 5°',
+    pivot: 'Puxe as setas para mudar o ponto em que a peça gira (asas batem a partir dele)',
+  };
+  $('hint').textContent = tips[tool] || (tool === 'move' ? 'Arraste uma peça para mover • arraste o fundo para girar'
     : tool === 'select' ? 'Clique numa peça para escolher • arraste o fundo para girar • roda: zoom'
-    : 'Pinte no modelo ou no quadro à direita • botão direito: girar';
+    : 'Pinte no modelo ou no quadro à direita • botão direito: girar');
 }
 function setTab(t) {
   tab = t; all('.model').forEach(e => e.classList.toggle('hide', t !== 'model')); all('.cape').forEach(e => e.classList.toggle('hide', t !== 'cape'));
@@ -298,6 +401,7 @@ $('tabModel').onclick = () => setTab('model'); $('tabCape').onclick = () => setT
 const palette = ['#ffffff', '#c9ccd8', '#6b6f82', '#15161c', '#c8474f', '#ff8a3d', '#f5c84c', '#5ecb6b', '#4cd3f0', '#2b59c3', '#8b7bff', '#ff9db5', '#7a4b2a'];
 $('swatches').replaceChildren(...palette.map(p => { const b = document.createElement('button'); b.style.cssText = `background:${p};padding:0`; b.title = p; b.setAttribute('aria-label', 'Cor ' + p); b.onclick = () => ($('color').value = p); return b; }));
 
+const KEYS = { v: 'select', m: 'move', c: 'size', r: 'rotate', p: 'pivot', a: 'add', b: 'pencil', e: 'eraser', g: 'fill', i: 'pick', s: 'shade' };
 addEventListener('keydown', e => {
   if (/INPUT|SELECT/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
@@ -305,7 +409,8 @@ addEventListener('keydown', e => {
   else if (e.ctrlKey && k === 'y') { e.preventDefault(); redo(); }
   else if (e.ctrlKey && k === 'd') { e.preventDefault(); if (tab === 'model') $('dup').click(); }
   else if (k === 'delete' && tab === 'model') $('del').click();
-  else if ({ v: 'select', m: 'move', b: 'pencil', e: 'eraser', g: 'fill', i: 'pick', s: 'shade' }[k] && !e.ctrlKey) setTool({ v: 'select', m: 'move', b: 'pencil', e: 'eraser', g: 'fill', i: 'pick', s: 'shade' }[k]);
+  else if (KEYS[k] && !e.ctrlKey) setTool(KEYS[k]);
+  else if (k === 'n' && !e.ctrlKey && tab === 'model') addCube();
   else {
     const move = { arrowleft: [0, 1], arrowright: [0, -1], pageup: [1, 1], pagedown: [1, -1], arrowup: [2, -1], arrowdown: [2, 1] }[k];
     if (!move || tab !== 'model' || !selected()) return;
@@ -315,13 +420,51 @@ addEventListener('keydown', e => {
   }
 });
 
+// ---------- cores: conta-gotas, lupa e recentes ----------
+let recent = JSON.parse(localStorage.getItem('cores') || '[]'), before = null;
+const swatch = p => { const b = document.createElement('button'); b.style.cssText = `background:${p};padding:0`; b.title = p; b.setAttribute('aria-label', 'Cor ' + p); b.onclick = () => ($('color').value = p); return b; };
+function setColor(hex) {
+  $('color').value = hex;
+  recent = [hex, ...recent.filter(c => c !== hex)].slice(0, 12);
+  localStorage.setItem('cores', JSON.stringify(recent));
+  $('recent').replaceChildren(...recent.map(swatch));
+}
+$('recent').replaceChildren(...recent.map(swatch));
+$('color').addEventListener('change', e => setColor(e.target.value));
+$('screenPick').hidden = !window.EyeDropper;
+$('screenPick').onclick = async () => { try { setColor((await new EyeDropper().open()).sRGBHex); } catch {} };
+function loupe(e, rgb) {
+  $('loupe').hidden = !rgb;
+  if (!rgb) return;
+  const hex = '#' + [...rgb].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
+  $('loupe').style.left = e.clientX + 18 + 'px'; $('loupe').style.top = e.clientY + 18 + 'px';
+  $('loupe').firstChild.style.background = hex; $('loupe').lastChild.textContent = hex;
+}
+const colorAt = (img, x, y) => { const i = (y * img.w + x) * 4; return img.d[i + 3] ? img.d.slice(i, i + 3) : null; };
+function hoverPick(e) {
+  if (tool !== 'pick') return loupe(e, null);
+  if (e.target === glc) { const h = tab === 'model' && pick(e); return loupe(e, h ? colorAt(h.c.faces[h.f], h.x, h.y) : null); }
+  if (e.target === fc || e.target === $('capeCanvas')) {
+    const t = e.target, r = t.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * t.width), y = Math.floor((e.clientY - r.top) / r.height * t.height);
+    const d = t.getContext('2d').getImageData(x, y, 1, 1).data;
+    return loupe(e, d[3] ? d : null);
+  }
+  loupe(e, null);
+}
+addEventListener('pointermove', hoverPick);
+// Alt segurado = conta-gotas na hora, como no Blockbench
+addEventListener('keydown', e => { if (e.key === 'Alt' && !before && tool !== 'pick') { e.preventDefault(); before = tool; setTool('pick'); } });
+const releaseAlt = () => { if (before) { setTool(before); before = null; $('loupe').hidden = true; } };
+addEventListener('keyup', e => { if (e.key === 'Alt') { e.preventDefault(); releaseAlt(); } });
+addEventListener('blur', releaseAlt);
+
 // ---------- pintura (face do modelo ou capa) ----------
 // img = {w,h,d}; devolve true se mudou algo
 function paint(img, x, y) {
   const at = (x, y) => (y * img.w + x) * 4;
   if (tool === 'pick') {
     const i = at(x, y);
-    if (img.d[i + 3]) $('color').value = '#' + [0, 1, 2].map(k => img.d[i + k].toString(16).padStart(2, '0')).join('');
+    if (img.d[i + 3]) setColor('#' + [0, 1, 2].map(k => img.d[i + k].toString(16).padStart(2, '0')).join(''));
     return false;
   }
   const rgba = tool === 'eraser' ? [0, 0, 0, 0] : [...C.hex($('color').value), 255];
@@ -355,7 +498,7 @@ function drawFace() {
   fc.style.width = f.w * s + 'px'; fc.style.height = f.h * s + 'px';
   fx.putImageData(new ImageData(f.d.slice(), f.w, f.h), 0, 0);
 }
-function paintFace(c, f, x, y) { if (c.locked) return say('Camada bloqueada.'); if (paint(c.faces[f], x, y)) { dirty = true; drawFace(); autosave(); } }
+function paintFace(c, f, x, y) { if (c.locked) return say('Camada bloqueada.'); if (paint(c.faces[f], x, y)) { if (symmetry) syncTwins([c]); dirty = true; drawFace(); autosave(); } }
 function paintCape(x, y) {
   const id = cx.getImageData(0, 0, 160, 256);
   if (paint({ w: 160, h: 256, d: id.data }, x, y)) { cx.putImageData(id, 0, 0); capeBase = null; capeDirty = true; autosave(); }
@@ -908,7 +1051,75 @@ function draw(ms) {
   }
   gl.depthMask(true);
   drawEffects(t);
+  drawGizmo(w / h || 1);
 }
+
+// ---------- alcas 3D (mover, tamanho, girar, eixo) ----------
+const AXIS = ['#ff5d6c', '#5fd068', '#4d9bff'], gizmo = $('gizmo');
+function screenPoint(p, m) {
+  const q = [0, 1, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+  return [(q[0] / q[2] + 1) / 2 * glc.clientWidth, (1 - q[1] / q[2]) / 2 * glc.clientHeight];
+}
+let handles = [], shown = '';
+function drawGizmo(aspect) {
+  if (drag?.handle) return place(aspect);
+  const c = selected(), list = [];
+  if (c && !c.hidden && !c.locked && tab === 'model' && !shooting && !turntable && ['move', 'size', 'rotate', 'pivot'].includes(tool)) {
+    for (let i = 0; i < 3; i++) for (const sign of tool === 'size' ? [1, -1] : [1]) list.push({ i, sign });
+  }
+  // so refaz o desenho quando muda: trocar as bolinhas a cada quadro perde o clique
+  const key = list.length ? tool + list.length : '';
+  if (key === shown) return place(aspect);
+  shown = key; handles = list;
+  gizmo.replaceChildren(...handles.map(h => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), line = document.createElementNS(g.namespaceURI, 'line'), dot_ = document.createElementNS(g.namespaceURI, 'circle');
+    line.setAttribute('stroke', AXIS[h.i]); dot_.setAttribute('fill', AXIS[h.i]); dot_.setAttribute('r', 9);
+    g.append(line, dot_); h.line = line; h.dot = dot_;
+    dot_.onpointerdown = e => grab(e, h);
+    return g;
+  }));
+  place(aspect);
+}
+function place(aspect) {
+  const c = selected(); if (!c || !handles.length) return;
+  const m = matrix(aspect), center = c.from.map((v, i) => v + c.size[i] / 2), turn = p => C.rotate(p, c.rot, c.pivot);
+  const origin = tool === 'pivot' ? c.pivot : turn(center), reach = cam.dist * 0.09;
+  for (const h of handles) {
+    const unit = [0, 1, 2].map(i => (i === h.i ? h.sign : 0));
+    h.dir = tool === 'size' || tool === 'rotate' ? C.rotate(unit, c.rot, [0, 0, 0]) : unit;
+    const len = tool === 'size' ? c.size[h.i] / 2 + reach / 3 : reach;
+    const a = screenPoint(origin, m), b = screenPoint(origin.map((v, i) => v + h.dir[i] * len), m), one = screenPoint(origin.map((v, i) => v + h.dir[i]), m);
+    h.screen = [one[0] - a[0], one[1] - a[1]];
+    h.line.setAttribute('x1', a[0]); h.line.setAttribute('y1', a[1]); h.line.setAttribute('x2', b[0]); h.line.setAttribute('y2', b[1]);
+    h.dot.setAttribute('cx', b[0]); h.dot.setAttribute('cy', b[1]);
+  }
+}
+function grab(e, h) {
+  e.preventDefault(); e.stopPropagation();
+  checkpoint();
+  const list = tool === 'size' || tool === 'pivot' ? [selected()] : targets();
+  drag = { handle: h, x: e.clientX, y: e.clientY, start: list.map(c => ({ c, from: [...c.from], size: [...c.size], rot: [...c.rot], pivot: [...c.pivot] })) };
+}
+addEventListener('pointermove', e => {
+  if (!drag?.handle) return;
+  const { i, sign, screen } = drag.handle, dx = e.clientX - drag.x, dy = e.clientY - drag.y, step = e.shiftKey ? 0.1 : 0.5;
+  const along = (dx * screen[0] + dy * screen[1]) / (screen[0] ** 2 + screen[1] ** 2 || 1);
+  const n = Math.round(along / step) * step;
+  for (const s of drag.start) {
+    const c = s.c;
+    if (tool === 'move') { c.from = s.from.map((v, k) => v + (k === i ? n : 0)); c.pivot = s.pivot.map((v, k) => v + (k === i ? n : 0)); }
+    else if (tool === 'pivot') c.pivot = s.pivot.map((v, k) => v + (k === i ? n : 0));
+    else if (tool === 'rotate') c.rot = s.rot.map((v, k) => v + (k === i ? Math.round((dx - dy) / 10) * 5 : 0));
+    else {
+      const size = Math.max(0.5, Math.min(64, s.size[i] + n));
+      c.size = s.size.map((v, k) => (k === i ? size : v));
+      c.from = s.from.map((v, k) => (k === i && sign < 0 ? v - (size - s.size[i]) : v));
+      C.syncFaces(c, model.res);
+    }
+  }
+  syncTwins(drag.start.map(s => s.c)); dirty = true;
+});
+addEventListener('pointerup', () => { if (drag?.handle) { drag = null; changed(); } });
 
 // raio da camera contra os triangulos das faces
 function pick(e) {
@@ -927,8 +1138,8 @@ function pick(e) {
       if (a >= 0 && b >= 0 && a + b <= 1 && d > 0 && (!best || d < best.d)) {
         const [u, v] = uv(a, b), f = q.c.faces[q.f];
         // face transparente deixa o clique passar, menos quando se quer selecionar
-        if (tool !== 'select' && tool !== 'pencil' && tool !== 'fill' && !f.d[(clamp(v * f.h, f.h) * f.w + clamp(u * f.w, f.w)) * 4 + 3]) continue;
-        best = { d, c: q.c, f: q.f, x: clamp(u * f.w, f.w), y: clamp(v * f.h, f.h) };
+        if (['eraser', 'shade', 'pick'].includes(tool) && !f.d[(clamp(v * f.h, f.h) * f.w + clamp(u * f.w, f.w)) * 4 + 3]) continue;
+        best = { d, u, v, c: q.c, f: q.f, x: clamp(u * f.w, f.w), y: clamp(v * f.h, f.h) };
       }
     }
   }
@@ -940,18 +1151,20 @@ glc.onpointerdown = e => {
   glc.setPointerCapture(e.pointerId);
   const hit = e.button === 0 && tab === 'model' ? pick(e) : null;
   if (hit) {
+    if (tool === 'add') { checkpoint(); face = hit.f; put(C.attach(hit.c, hit.f, hit.u, hit.v, 1)); return; }
     sel = hit.c.id; face = hit.f; ui();
     if (tool === 'move') { checkpoint(); drag = { move: targets().map(c => ({ c, from: [...c.from], pivot: [...c.pivot] })), x: e.clientX, y: e.clientY }; return; }
-    if (tool !== 'select') { if (tool !== 'pick') checkpoint(); paintFace(hit.c, hit.f, hit.x, hit.y); drag = { paint: true }; return; }
+    if (!['select', 'size', 'rotate', 'pivot'].includes(tool)) { if (tool !== 'pick') checkpoint(); paintFace(hit.c, hit.f, hit.x, hit.y); drag = { paint: true }; return; }
   }
   drag = { x: e.clientX, y: e.clientY };
 };
 glc.onpointermove = e => {
-  if (!drag) return;
+  if (!drag || drag.handle) return; // a alca tem o proprio movimento
   if (drag.move) { // move no plano da tela, em passos de 0.25
     const { right, up } = basis(), k = 2 * FOV * cam.dist / glc.clientHeight, dx = (e.clientX - drag.x) * k, dy = (drag.y - e.clientY) * k;
     const delta = [0, 1, 2].map(i => Math.round((right[i] * dx + up[i] * dy) * 4) / 4);
     for (const { c, from, pivot } of drag.move) { c.from = from.map((v, i) => v + delta[i]); c.pivot = pivot.map((v, i) => v + delta[i]); }
+    syncTwins(drag.move.map(m => m.c)); dirty = true;
     return;
   }
   if (drag.paint) { const h = pick(e); if (h && tool !== 'fill') { if (h.c.id !== sel || h.f !== face) { sel = h.c.id; face = h.f; ui(); } paintFace(h.c, h.f, h.x, h.y); } return; }

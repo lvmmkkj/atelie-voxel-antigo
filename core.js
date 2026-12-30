@@ -137,6 +137,20 @@
     return m;
   }
 
+  // ---------- construir ----------
+  // cubo novo colado na face f de p, no ponto (u,v) da face; herda giro e eixo para acompanhar a peca
+  function attach(p, f, u, v, size) {
+    const q = corners(p.from, to(p), f, p.top), at = [0, 1, 2].map(i => q[0][i] + (q[1][i] - q[0][i]) * u + (q[3][i] - q[0][i]) * v);
+    const n = { east: [0, 1], west: [0, -1], up: [1, 1], down: [1, -1], south: [2, 1], north: [2, -1] }[f];
+    const from = at.map((a, i) => Math.round((i !== n[0] ? a - size / 2 : n[1] > 0 ? a : a - size) * 2) / 2 + 0);
+    const c = cube({ name: 'cubo', part: p.part, from, size: [size, size, size], color: p.color, rot: [...p.rot], pivot: [...p.pivot] });
+    return Object.assign(c, { group: p.group, layer: p.layer });
+  }
+  // simetria: refaz o par como reflexo da peca editada, sem trocar quem ele e
+  function reflect(src, twin) {
+    return Object.assign(twin, mirror(src), { id: twin.id, twin: src.id, name: twin.name });
+  }
+
   // ---------- modelos prontos ----------
   const B = (name, part, from, size, color, extra) => cube({ name, part, from, size, color, ...extra });
   const pair = list => list.flatMap(c => [c, Object.assign(mirror(c), { name: c.name + ' (esq)' })]);
@@ -489,11 +503,107 @@
     },
   });
 
+  // ---------- chapeus e capas: pecas continuas ----------
+  // a cabeca e quadrada, entao o aro e um quadrado de cantos chanfrados (h = meia largura, c = chanfro):
+  // oito trapezios que fecham sem fresta e ligam a medida de baixo (h0, c0) a de cima (h1, c1)
+  const wrap = (name, y, height, [h0, c0], [h1, c1], color, part = 'head') => Array.from({ length: 8 }, (_, i) => {
+    const side = (h, c) => i % 2 ? [c * Math.SQRT2, (2 * h - c) / Math.SQRT2] : [2 * (h - c), h];
+    const [w0, d0] = side(h0, c0), [w1, d1] = side(h1, c1), t = 0.3;
+    return B(`${name} ${i + 1}`, part, [-w0 / 2, y, -d0 - t / 2], [w0, height, t], color,
+      { rot: [0, i * 45, 0], pivot: [0, y, 0], top: [Math.max(0.02, w1 / w0), 1, 0, (d0 - d1) / t], shade: true });
+  });
+  // perfil = [altura, meia largura, chanfro] de baixo para cima; cada trecho tem sua cor
+  const shell = (name, profile, colors, camada = name[0].toUpperCase() + name.slice(1)) => profile.slice(1).flatMap(([y1, h1, c1], i) => {
+    const [y0, h0, c0] = profile[i];
+    return wrap(`${name} ${i + 1}`, y0, +(y1 - y0).toFixed(2), [h0, c0], [h1, c1], colors[Math.min(i, colors.length - 1)]).map(c => Object.assign(c, { layer: camada }));
+  });
+  const P = (name, from, size, color, o) => B(name, 'head', from, size, color, { shade: true, ...o });
+
+  const lenco = (top, bottom) => [
+    ...shell('faixa', [[29.9, 4.32, 0.25], [30.8, 4.36, 0.25], [31.7, 4.32, 0.25]], [bottom, top]),
+    P('no', [-0.55, 30.2, 4.3], [1.1, 0.9, 0.45], bottom),
+    ...[-1, 1].map(s => P(s < 0 ? 'ponta esq' : 'ponta dir', [s * 0.5 - 0.35, 27.6, 4.6], [0.7, 3, 0.15], top,
+      { rot: [8, 0, s * 16], pivot: [s * 0.3, 30.6, 4.7], top: [0.6, 1, 0, 0], anim: { type: 'sway', speed: 0.6, amp: 6, phase: s * 60 } })),
+  ];
+  const touca = (main, fold, puff) => [
+    ...shell('barra', [[30.3, 4.75, 0.9], [30.7, 5.05, 1.1], [32, 5.05, 1.1], [32.4, 4.8, 1]], [fold]),
+    ...shell('gorro', [[32.4, 4.8, 1], [33.9, 4.5, 1.4], [35.1, 3.8, 1.5], [35.9, 2.6, 1.2], [36.3, 0.05, 0.02]], [main]),
+    ...shell('pompom', [[36, 0.4, 0.2], [36.5, 1.3, 0.7], [37.6, 1.3, 0.7], [38.2, 0.05, 0.02]], [puff]),
+  ];
+  const chapeu = (felt, dark, band) => [
+    ...shell('aba borda', [[31.1, 7.9, 3.2], [31.45, 7.9, 3.2]], [dark]),
+    ...shell('aba', [[31.45, 7.9, 3.2], [31.8, 4.8, 1]], [felt]),
+    ...shell('fita', [[31.7, 4.85, 1], [32.9, 4.75, 1]], [band]),
+    ...shell('copa', [[32.9, 4.7, 1], [34.8, 4.25, 1.3], [35.7, 3.5, 1.3], [35.9, 2.2, 0.9], [35.6, 0.05, 0.02]].slice(0, 4), [felt]),
+    ...shell('tampo', [[35.9, 2.2, 0.9], [36, 0.05, 0.02]], [dark]),
+  ];
+  const bone = (main, dark) => [
+    ...shell('copa', [[30.6, 4.7, 0.8], [32.2, 4.7, 1], [33.4, 4.2, 1.5], [34.2, 2.9, 1.3], [34.6, 0.05, 0.02]], [main]),
+    ...shell('barra', [[30.45, 4.85, 0.9], [30.9, 4.85, 0.9]], [dark]),
+    P('botao', [-0.6, 34.4, -0.6], [1.2, 0.5, 1.2], dark),
+    P('aba', [-4, 30.6, -8.6], [8, 0.45, 3.9], dark, { rot: [-6, 0, 0], pivot: [0, 30.8, -4.7] }),
+  ];
+  // capa: um pano unico (sem emendas), com o desenho pintado nas faces
+  function manto(cima, baixo, borda, emblema) {
+    const c = B('capa', 'body', [-5, 8, 2.35], [10, 16, 0.5], cima, { layer: 'Capa', rot: [-7, 0, 0], pivot: [0, 24, 2.35], anim: { type: 'sway', speed: 0.45, amp: 5 } });
+    syncFaces(c, 2);
+    const de = hex(cima), ate = hex(baixo), friso = hex(borda), sinal = emblema && hex(emblema);
+    for (const f of ['south', 'north']) {
+      const { w, h, d } = c.faces[f];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const t = y / (h - 1), lado = Math.min(x, w - 1 - x), pe = h - 1 - y;
+        // dobras suaves do tecido
+        const dobra = 1 + 0.09 * Math.sin(x / w * Math.PI * 5) * (0.35 + t);
+        let rgb = de.map((v, k) => (v + (ate[k] - v) * t) * dobra);
+        if (lado === 0 || pe === 0 || y === 0 || lado === 2 || pe === 2) rgb = friso;
+        const losango = Math.abs(x - (w - 1) / 2) + Math.abs(y - h * 0.4) * 0.8;
+        if (sinal && (losango <= 4 && losango > 2.2 || losango <= 1)) rgb = sinal;
+        d.set([...rgb, 255], (y * w + x) * 4);
+      }
+    }
+    return [c];
+  }
+
+  Object.assign(TEMPLATES, {
+    'Bandana curva': () => lenco('#c8474f', '#a53038'),
+    'Bandana de booster': () => lenco('#ff73fa', '#9b59f5'),
+    'Bandana': () => lenco('#3d6fe0', '#2b59c3'),
+    'Gorro de lã': () => touca('#c8474f', '#e8ecf6', '#ffffff'),
+    'Chapéu cowboy': () => chapeu('#8a5a32', '#6b4126', '#2b1a10'),
+    'Chapéu de palha': () => chapeu('#e3c16f', '#c9a24f', '#c8474f'),
+    'Boné curvo': () => bone('#2b59c3', '#1c3b85'),
+    'Boné': () => bone('#c8474f', '#8e2b33'),
+    'Capa ondulada': () => manto('#7d69e0', '#3d2f8f', '#d7ceff'),
+    'Capa de booster': () => manto('#4a1a75', '#1f0838', '#ff73fa', '#ff9dfc'),
+  });
+  // a coroa redonda era atravessada pelos cantos da cabeca: senta em cima
+  const coroa = TEMPLATES['Coroa HD'];
+  TEMPLATES['Coroa HD'] = () => coroa().map(c => Object.assign(c, { from: [c.from[0], c.from[1] + 1.1, c.from[2]], pivot: [c.pivot[0], c.pivot[1] + 1.1, c.pivot[2]] }));
+  // as versoes antigas de aros soltos saem: ficam so as lisas
+  for (const nome of ['Cartola', 'Chapéu de mago', 'Gorro de Natal', 'Coroa', 'Auréola']) delete TEMPLATES[nome];
+
+  // aureola, aneis, tiara e capacete tambem fechados, sem blocos soltos
+  const viking = TEMPLATES['Capacete viking'], tiara = TEMPLATES['Tiara de princesa'];
+  const ARCO = ['#ff4d5e', '#ff9a3d', '#ffe04a', '#5fd068', '#3fd0e0', '#4d7bff', '#8b5cf6', '#ff73c6'];
+  Object.assign(TEMPLATES, {
+    'Auréola arco-íris': () => tube('arco', 'head', 34.3, 5.4, 5.4, 0.5, '#ffffff', 16, { anim: float(0.6, 8), fx: { type: 'rainbow', speed: 1 }, shade: true })
+      .map((c, i) => Object.assign(c, { color: ARCO[i % 8], layer: 'Arco', fx: { type: 'rainbow', speed: 1, off: i / 16 } })),
+    'Anéis de poder': () => [[8, '#8b7bff', 0.3], [18, '#4cd3f0', -0.2]].flatMap(([y, a, v], k) =>
+      tube(`anel ${k + 1}`, 'root', y, 10, 10, 0.6, a, 24, { anim: spin(v), shade: true }).map((c, i) => Object.assign(c, { layer: `Anel ${k + 1}`, fx: { type: 'glow', speed: 1, off: k / 2 } }))),
+    'Capacete viking': () => [...shell('aro', [[29.8, 4.45, 0.6], [31, 4.45, 0.6]], ['#7a4b2a']),
+      ...shell('casco', [[31, 4.45, 0.7], [32.8, 4.3, 1.4], [34.1, 3.5, 1.4], [34.8, 2, 0.9], [35, 0.05, 0.02]], ['#7d8298', '#888da3', '#7d8298', '#888da3']),
+      ...viking().filter(c => /^(nasal|chifre)/.test(c.name)).map(c => Object.assign(c, { layer: c.name.startsWith('nasal') ? 'Nasal' : 'Chifres' })),
+      P('crista', [-0.5, 34.5, -2.6], [1, 0.8, 5.2], '#c9ccd8', { layer: 'Crista' })],
+    'Tiara de princesa': () => [...shell('aro', [[31.4, 4.5, 0.6], [32.1, 4.5, 0.6]], ['#f5c84c']),
+      ...[[0, 3.2, 2], [-1.9, 2.1, 1.6], [1.9, 2.1, 1.6], [-3.4, 1.2, 1.2], [3.4, 1.2, 1.2]].map(([x, h, w], i) => ponta(`ponta ${i + 1}`, 'head', x, 32, -4.65, 0, h, w, '#ffd95e', { layer: 'Pontas', shade: true })),
+      ...[[0, 33, 0.7, '#ff73c6'], [-1.9, 32.3, 0.45, '#4cd3f0'], [1.9, 32.3, 0.45, '#4cd3f0']].flatMap(([x, y, r, cor], i) => gema(`joia ${i + 1}`, x, y, -4.95, r, cor, { layer: 'Joias', fx: { type: 'shine', speed: 1 } }))],
+  });
+
   const CATEGORIES = {
     'HD': ['Gorro de Natal HD', 'Chapéu de mago HD', 'Cartola HD', 'Coroa HD', 'Asas de cristal HD', 'Auréola HD'],
     'Realistas': ['Bandana curva', 'Bandana de booster', 'Gorro de lã', 'Chapéu cowboy', 'Boné curvo', 'Capa ondulada', 'Capa de booster'],
     'Animados': ['Auréola arco-íris', 'Asas de energia', 'Coração pulsante', 'Cristais orbitais'],
-    'Chapéus e cabeça': ['Cartola', 'Gorro de Natal', 'Chapéu de palha', 'Tiara de princesa', 'Boné', 'Chapéu de mago', 'Capacete viking', 'Coroa', 'Auréola', 'Orelhas de gato', 'Chifres', 'Bandana', 'Fones de ouvido'],
+    'Chapéus e cabeça': ['Chapéu de palha', 'Tiara de princesa', 'Boné', 'Capacete viking', 'Orelhas de gato', 'Chifres', 'Bandana', 'Fones de ouvido'],
     'Rosto': ['Óculos', 'Máscara'],
     'Escudos': ['Escudo de cavaleiro', 'Escudo redondo', 'Escudo nas costas', 'Escudos orbitais'],
     'Asas': ['Asas de anjo', 'Asas de dragão', 'Asas de fada', 'Asas de borboleta'],
@@ -526,6 +636,123 @@
     'Cristal HD': () => [ponta('cristal', 'body', 0, 18, 3, 0, 8, 3, '#bfe3ff'), ponta('base', 'body', 0, 18, 3, 180, 3, 3, '#8fbfe6')],
   });
 
+
+  // ---------- armas, lampiao, auras e formas ----------
+  // inclina um conjunto inteiro (pecas que so giram em Y) em torno do mesmo ponto, sem desmontar
+  const inclinar = (list, ang, P) => list.map(c => {
+    const meio = c.from.map((v, i) => v + c.size[i] / 2), at = rotate(rotate(meio, c.rot, c.pivot), [0, -c.rot[1], 0], P);
+    return Object.assign(c, { from: at.map((v, i) => v - c.size[i] / 2), rot: [0, c.rot[1], ang], pivot: [...P] });
+  });
+  const mover = (list, x, z, o) => list.map(c => Object.assign(c, { from: [c.from[0] + x, c.from[1], c.from[2] + z], pivot: [c.pivot[0] + x, c.pivot[1], c.pivot[2] + z] }, o));
+  const camada = (layer, list) => list.map(c => Object.assign(c, { layer, shade: true }));
+  const caixa = (name, part, from, size, color, o) => B(name, part, from, size, color, o);
+  // cilindro/cone vertical com centro em (x, z)
+  const rolo = (name, part, x, y, z, r0, r1, h, color, sides = 12, o) => mover(tube(name, part, y, r0, r1, h, color, sides), x, z, o);
+
+  function tridente() {
+    const P = [0, 18, 3.4], ouro = '#f5c84c', agua = '#4cd3f0', claro = '#d8fbff';
+    const dente = (name, x, y, len, w) => ponta(name, 'body', x, y, 3.4, 0, len, w, claro, { fx: { type: 'shine', speed: 1 } });
+    return inclinar([
+      ...camada('Cabo', rolo('cabo', 'body', 0, 5, 3.4, 0.5, 0.5, 22, '#1f5663', 8)),
+      ...camada('Anéis', [6, 13, 20, 26].flatMap((y, i) => rolo(`anel ${i + 1}`, 'body', 0, y, 3.4, 0.75, 0.75, 0.7, ouro, 8))),
+      ...camada('Lâminas', [
+        ponta('pe', 'body', 0, 5, 3.4, 180, 2.4, 1.4, agua),
+        caixa('travessa', 'body', [-3, 27, 2.9], [6, 1.1, 1], agua),
+        ...[-1, 1].flatMap(s => [caixa(`braco ${s}`, 'body', [s * 3 - 0.55, 27, 2.9], [1.1, 3.6, 1], agua), dente(`dente ${s}`, s * 3, 30.6, 3, 1.3)]),
+        caixa('haste', 'body', [-0.6, 27.6, 2.9], [1.2, 5, 1], agua), dente('dente meio', 0, 32.6, 4, 1.6)]),
+      ...camada('Joia', [caixa('gema', 'body', [-0.55, 27, 2.75], [1.1, 1.1, 1.3], '#f5c84c', { fx: { type: 'glow', speed: 1 } })]),
+    ], -32, P);
+  }
+  function katana() {
+    // lamina curva: cada trecho inclina um pouco mais que o anterior
+    const x = -4.7, bainha = [];
+    let y = 11.1, z = -3, ang = 4;
+    for (let i = 0; i < 6; i++, ang += 4) {
+      const len = 2.8, rad = ang * Math.PI / 180;
+      bainha.push(caixa(`bainha ${i + 1}`, 'body', [x - 0.45, y - 0.7, z], [0.9, 1.4, len + 0.25], i === 5 ? '#f5c84c' : '#17181f', { rot: [ang, 0, 0], pivot: [x, y, z] }));
+      y -= Math.sin(rad) * len; z += Math.cos(rad) * len;
+    }
+    const cabo = (name, y0, z0, w, h, d, color) => caixa(name, 'body', [x - w / 2, y0 - h / 2, z0], [w, h, d], color, { rot: [4, 0, 0], pivot: [x, 11.1, -3] });
+    return [...camada('Bainha', bainha),
+      ...camada('Guarda', [cabo('guarda', 11.1, -3.6, 1.9, 2.5, 0.6, '#f5c84c'), cabo('anel da guarda', 11.1, -3, 1.2, 1.7, 0.5, '#f5c84c')]),
+      ...camada('Cabo', [cabo('cabo', 11.1, -8.4, 0.85, 1.15, 4.8, '#f4f6ff'), ...[0, 1, 2, 3].map(i => cabo(`trança ${i + 1}`, 11.1, -8 + i * 1.15, 1, 1.3, 0.6, '#c8283c')), cabo('pomo', 11.1, -9.2, 1.1, 1.45, 0.8, '#f5c84c')]),
+      ...camada('Cordão', [caixa('cordao', 'body', [x - 0.6, 10.1, -0.6], [1.2, 1.9, 0.6], '#c8283c'), caixa('pendente', 'body', [x - 0.75, 7.5, -0.5], [0.25, 2.8, 0.4], '#c8283c', { anim: { type: 'sway', speed: 0.7, amp: 8 } })])];
+  }
+  function aljava() {
+    const P = [0, 18, 3.9], couro = '#8a5a32', escuro = '#5e3b20', ouro = '#f5c84c';
+    const flechas = [[-1, 0, 25.4], [0.9, -0.5, 26.4], [0.1, 0.8, 24.8]].flatMap(([dx, dz, topo], i) => [
+      caixa(`flecha ${i + 1}`, 'body', [dx - 0.15, 20, 3.9 + dz - 0.15], [0.3, topo - 18, 0.3], '#d9c8a8'),
+      ...[0, 90].map(g => caixa(`pena ${i + 1}-${g}`, 'body', [dx - 0.8, topo - 0.2, 3.9 + dz - 0.08], [1.6, 2, 0.16], i % 2 ? '#f4f6ff' : '#e8384f', { rot: [0, g + 20, 0], pivot: [dx, topo, 3.9 + dz] }))]);
+    return inclinar([
+      ...camada('Aljava', [...rolo('fundo', 'body', 0, 11, 3.9, 0.1, 1.5, 0.4, escuro), ...rolo('corpo', 'body', 0, 11.4, 3.9, 1.5, 1.95, 10.4, couro)]),
+      ...camada('Detalhes', [...rolo('bico', 'body', 0, 11.3, 3.9, 1.75, 1.8, 1.4, ouro), ...rolo('boca', 'body', 0, 21, 3.9, 2.15, 2.15, 1.2, ouro), ...rolo('cinta', 'body', 0, 16, 3.9, 1.95, 2, 0.8, escuro)]),
+      ...camada('Flechas', flechas),
+    ], -28, P);
+  }
+  function lampiao() {
+    const x = -11, ferro = '#2b2620', bronze = '#8a6a3a';
+    const anda = o => mover(o, x, 0, { anim: float(0.5, 10) });
+    const aro = (name, perfil, cores, o) => anda(shell(name, perfil, cores, name).map(c => Object.assign(c, { part: 'root', ...o })));
+    const barra = (name, from, size, color) => caixa(name, 'root', from, size, color, { anim: float(0.5, 10) });
+    return [
+      ...aro('Base', [[20.8, 0.6, 0.3], [21.6, 2.3, 0.8], [22.2, 2.7, 0.9], [22.8, 2.4, 0.8]], [bronze, ferro, bronze]),
+      ...aro('Vidro', [[22.8, 1.8, 0.7], [24.2, 2.25, 0.9], [25.8, 2.25, 0.9], [27.2, 1.8, 0.7]], ['#ffd166'], { fx: { type: 'glow', speed: 2 }, shade: false }),
+      ...camada('Grades', [[-2.2, -2.2], [1.75, -2.2], [-2.2, 1.75], [1.75, 1.75]].map(([dx, dz], i) => barra(`grade ${i + 1}`, [x + dx, 22.6, dz], [0.45, 4.8, 0.45], ferro))),
+      ...aro('Teto', [[27.2, 2.6, 0.9], [27.8, 2.7, 0.9], [29.2, 1.3, 0.6], [29.8, 1, 0.4], [30, 0.05, 0.02]], [bronze, ferro, bronze, ferro]),
+      ...camada('Alça', [barra('alca esq', [x - 1.1, 29.6, -0.2], [0.35, 2, 0.4], bronze), barra('alca dir', [x + 0.75, 29.6, -0.2], [0.35, 2, 0.4], bronze), barra('alca topo', [x - 1.1, 31.4, -0.2], [2.2, 0.35, 0.4], bronze)]),
+    ];
+  }
+  // joia solta no espaco: duas piramides coladas pela base
+  const orbe = (name, x, y, z, r, color, o) => gema(name, x, y, z, r, color, { part: 'root', ...o });
+  const chamas = () => camada('Chamas', around(10, (i, a) => {
+    const x = Math.cos(a) * 9, z = Math.sin(a) * 9, alto = 4 + (i % 3) * 1.4;
+    const lingua = (n, dx, len, w, color, ang) => ponta(`chama ${i + 1}-${n}`, 'root', x + dx, 0.8, z, ang, len, w, color, { anim: { type: 'pulse', speed: 1.2 + (i % 3) * 0.4, amp: 14, phase: i * 36 }, fx: { type: 'glow', speed: 2 } });
+    return [lingua(1, 0, alto, 2.4, '#e8483c', 0), lingua(2, -0.6, alto * 0.7, 1.6, '#ff8a3d', -14), lingua(3, 0.6, alto * 0.75, 1.6, '#ff8a3d', 14), lingua(4, 0, alto * 0.5, 1.2, '#ffd166', 0),
+      ponta(`brasa ${i + 1}`, 'root', x, 0.8, z, 180, 0.8, 2.4, '#b8322a', {})];
+  }).flat());
+  const estrelas = () => camada('Estrelas', Array.from({ length: 10 }, (_, i) => {
+    const a = i * 2.4, r = 10 + (i % 3) * 2, y = 4 + i * 3, x = Math.cos(a) * r, z = Math.sin(a) * r, cor = i % 2 ? '#ffffff' : '#ffd95e';
+    return [0, 90, 180, 270].map(g => ponta(`estrela ${i + 1}-${g}`, 'root', x, y, z, g, g % 180 ? 1.4 : 2, 1, cor, { anim: { type: 'orbit', speed: 0.15 + (i % 3) * 0.05, amp: 0 }, fx: { type: 'stars', speed: 1 } }));
+  }).flat());
+  const orbes = () => camada('Orbes', around(8, (i, a) => {
+    const em = (g, r, y) => orbe(`orbe ${i + 1}-${g}`, Math.cos(a - g * 0.17) * 13, y, Math.sin(a - g * 0.17) * 13, r, ['#d8fbff', '#4cd3f0', '#2aa9d8'][g], { anim: { type: 'orbit', speed: 0.25, amp: 0 }, fx: { type: 'glow', speed: 2 } });
+    const y = 16 + (i % 2 ? 1.5 : -1.5);
+    return [...em(0, 1.2, y), ...em(1, 0.7, y), ...em(2, 0.4, y)];
+  }).flat());
+
+  function espada() {
+    const z = 2.9, aco = '#dfe4ee', ouro = '#f5c84c', couro = '#5e3b20';
+    const P = (n, x, y, w, h, d, cor, o) => caixa(n, 'body', [x - w / 2, y, z - d / 2], [w, h, d], cor, o);
+    return inclinar([
+      ...camada('Lâmina', [P('lamina', 0, 10, 2, 16, 0.5, aco, { fx: { type: 'shine', speed: 1 } }), P('nervura', 0, 11, 0.5, 14, 0.7, '#9aa3b8'), ponta('ponta', 'body', 0, 10, z, 180, 2.8, 2, aco)]),
+      ...camada('Guarda', [P('guarda', 0, 26, 6, 1, 1.1, ouro), ...[-1, 1].map(s => P(`ponteira ${s}`, s * 3, 25.6, 1, 1.8, 1.3, ouro))]),
+      ...camada('Cabo', [P('punho', 0, 27, 1, 4, 0.9, couro), ...[0, 1, 2].map(i => P(`volta ${i + 1}`, 0, 27.6 + i * 1.2, 1.2, 0.45, 1.1, '#2b1a10'))]),
+      ...camada('Joia', [...gema('pomo', 0, 31.8, z, 1, ouro, { part: 'body' }), ...gema('rubi', 0, 26.5, z + 0.6, 0.55, '#e8384f', { part: 'body', fx: { type: 'glow', speed: 1 } })]),
+    ], 40, [0, 19, z]);
+  }
+  function mochila() {
+    const base = TEMPLATES_MOCHILA().filter(c => !/^(saco|amarra)/.test(c.name));
+    // rolo deitado: dois blocos cruzados fazem um octogono
+    const rolo8 = (n, x, w, r, cor) => [0, 45].map(g => caixa(`${n} ${g}`, 'body', [x - w / 2, 23.4 - r / 2.6, 3.6 - r], [w, r / 1.3, r * 2], cor, { rot: [g, 0, 0], pivot: [x, 23.4, 3.6] }))
+      .concat([90, 135].map(g => caixa(`${n} ${g}`, 'body', [x - w / 2, 23.4 - r / 2.6, 3.6 - r], [w, r / 1.3, r * 2], cor, { rot: [g, 0, 0], pivot: [x, 23.4, 3.6] })));
+    return [...camada('Bolsa', base), ...camada('Saco de dormir', rolo8('saco', 0, 8.8, 1.4, '#4f7a52')),
+      ...camada('Amarras', [-2.4, 2.4].flatMap((x, i) => rolo8(`amarra ${i + 1}`, x, 0.8, 1.55, '#2f4a33')))];
+  }
+  const TEMPLATES_MOCHILA = TEMPLATES['Mochila'];
+
+  Object.assign(TEMPLATES, {
+    'Mochila': mochila, 'Espada nas costas': espada,
+    'Tridente nas costas': tridente, 'Katana na cintura': katana, 'Aljava com flechas': aljava, 'Lampião flutuante': lampiao,
+    'Aura de chamas': chamas, 'Aura de estrelas': estrelas, 'Aura orbital': orbes,
+  });
+  Object.assign(PRIMITIVES, {
+    'Anel': () => tube('anel', 'head', 33.5, 6, 6, 1, '#8b7bff', 24),
+    'Disco': () => [...tube('borda', 'head', 34, 5, 5, 0.8, '#8b7bff', 24), ...tube('tampa', 'head', 34.8, 5, 0.1, 0.05, '#8b7bff', 24), ...tube('fundo', 'head', 33.95, 0.1, 5, 0.05, '#8b7bff', 24)],
+    'Esfera': () => [...cupula('cima', 'head', 36, 3, 3, '#8b7bff'), ...Array.from({ length: 4 }, (_, i) => {
+      const a = i / 4 * Math.PI / 2, b = (i + 1) / 4 * Math.PI / 2;
+      return tube(`baixo ${i + 1}`, 'head', 36 - 3 * Math.sin(b), 3 * Math.cos(b), 3 * Math.cos(a), 3 * (Math.sin(b) - Math.sin(a)), '#8b7bff');
+    }).flat()],
+  });
 
   // aumenta/diminui um conjunto de pecas em torno do centro dele
   function scale(cubes, k) {
@@ -647,7 +874,7 @@
       const data = new Uint8ClampedArray(W * W * 4), uv = {};
       for (const r of items) {
         const fx = r.c.fx, src = phase === undefined || !fx || fx.type === 'none' ? r.c.faces[r.f].d
-          : effect(r.c.faces[r.f].d, r.w, r.h, fx.type, phase * fx.speed);
+          : effect(r.c.faces[r.f].d, r.w, r.h, fx.type, phase * fx.speed + (fx.off || 0)); // off: defasa a peca, a cor corre em volta
         for (let j = 0; j < r.h; j++) data.set(src.subarray(j * r.w * 4, (j + 1) * r.w * 4), ((r.y + j) * W + r.x) * 4);
         (uv[r.c.id] = uv[r.c.id] || {})[r.f] = [r.x, r.y, r.w, r.h];
       }
@@ -838,6 +1065,6 @@
     return pieces;
   }
 
-  const api = { yinPieces, FRAMES, effect, hasFx, atlasStrip, scale, voxelize, fromBbmodel, FACES, PARTS, SHADE, TEMPLATES, CATEGORIES, PRIMITIVES, corners, rotate, world, to, hex, cube, mirror, syncFaces, faceSize, newFace, pack, bbmodel, bedrock, animation, javaModel, obj, zip, slug, serialize, parse };
+  const api = { attach, reflect, yinPieces, FRAMES, effect, hasFx, atlasStrip, scale, voxelize, fromBbmodel, FACES, PARTS, SHADE, TEMPLATES, CATEGORIES, PRIMITIVES, corners, rotate, world, to, hex, cube, mirror, syncFaces, faceSize, newFace, pack, bbmodel, bedrock, animation, javaModel, obj, zip, slug, serialize, parse };
   if (typeof module !== 'undefined') module.exports = api; else G.Core = api;
 })(this);

@@ -72,3 +72,12 @@ for (const n of C.CATEGORIES.HD) {
   const top = C.yinPieces({ cubes: [c] })[0].q.flatMap(q => [1, 4, 7, 10].map(i => q.slice(i, i + 3))).filter(p => p[1] === 22);
   assert.strictEqual(new Set(top.map(String)).size, 1, 'topo afinado chega no envio');
 }
+
+{ // construir: cubo colado na face e par espelhado
+  const assert = require('assert'), p = C.cube({ from: [2, 10, 0], size: [2, 2, 2] });
+  assert.deepStrictEqual(C.attach(p, 'east', 0.5, 0.5, 1).from, [4, 10.5, 0.5]);
+  assert.deepStrictEqual(C.attach(p, 'up', 0.5, 0.5, 2).from, [2, 12, 0]);
+  const t = C.mirror(p), id = t.id; p.from[0] = 6;
+  C.reflect(p, t);
+  assert.ok(t.id === id && t.twin === p.id && t.from[0] === -8);
+}
